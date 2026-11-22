@@ -15,6 +15,7 @@ include(Warnings)
 include(Dependencies)
 
 add_subdirectory(libs/contract)
+add_subdirectory(libs/input)
 add_subdirectory(libs/core)
 
 if(WIN32)

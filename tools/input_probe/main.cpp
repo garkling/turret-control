@@ -1,191 +1,120 @@
 #include <windows.h>
 
+#include <input/raw_input_source.hpp>
+
 #include <spdlog/spdlog.h>
 
-#include <cstddef>
+#include <atomic>
+#include <chrono>
 #include <cstdint>
-#include <cwchar>
-#include <string>
+#include <thread>
 #include <unordered_map>
-#include <vector>
+#include <variant>
 
 namespace {
 
-constexpr UINT_PTR stats_timer_id = 1;
-constexpr UINT stats_period_ms = 1000;
+using namespace std::chrono_literals;
+
+constexpr auto drain_period = 10ms;
+constexpr auto stats_period = 1s;
+
+std::atomic<bool> g_running{true};
 
 struct DeviceStats {
-    std::uint64_t events = 0;
+    std::uint64_t moves = 0;
     long long dx = 0;
     long long dy = 0;
 };
 
-std::unordered_map<HANDLE, DeviceStats> g_stats;
-DWORD g_main_thread = 0;
+template <typename... F>
+struct Overloaded : F... {
+    using F::operator()...;
+};
 
-std::string to_utf8(const std::wstring& wide) {
-    if (wide.empty()) {
-        return {};
+const char* to_string(input::MouseButton button) {
+    switch (button) {
+    case input::MouseButton::Left:
+        return "left";
+    case input::MouseButton::Right:
+        return "right";
+    case input::MouseButton::Middle:
+        return "middle";
+    case input::MouseButton::X1:
+        return "x1";
+    case input::MouseButton::X2:
+        return "x2";
     }
-    const int length = static_cast<int>(wide.size());
-    const int size = WideCharToMultiByte(CP_UTF8, 0, wide.data(), length, nullptr, 0, nullptr, nullptr);
-    std::string out(static_cast<std::size_t>(size), '\0');
-    WideCharToMultiByte(CP_UTF8, 0, wide.data(), length, out.data(), size, nullptr, nullptr);
-    return out;
-}
-
-std::string device_name(HANDLE device) {
-    UINT size = 0;
-    if (GetRawInputDeviceInfoW(device, RIDI_DEVICENAME, nullptr, &size) != 0 || size == 0) {
-        return "<unknown>";
-    }
-    std::wstring name(size, L'\0');
-    if (GetRawInputDeviceInfoW(device, RIDI_DEVICENAME, name.data(), &size) == static_cast<UINT>(-1)) {
-        return "<unknown>";
-    }
-    name.resize(std::wcslen(name.c_str()));
-    return to_utf8(name);
-}
-
-void log_buttons(HANDLE device, USHORT flags) {
-    struct Flag {
-        USHORT bit;
-        const char* name;
-    };
-    static constexpr Flag table[] = {
-        {RI_MOUSE_LEFT_BUTTON_DOWN, "left down"},     {RI_MOUSE_LEFT_BUTTON_UP, "left up"},
-        {RI_MOUSE_RIGHT_BUTTON_DOWN, "right down"},   {RI_MOUSE_RIGHT_BUTTON_UP, "right up"},
-        {RI_MOUSE_MIDDLE_BUTTON_DOWN, "middle down"}, {RI_MOUSE_MIDDLE_BUTTON_UP, "middle up"},
-        {RI_MOUSE_BUTTON_4_DOWN, "x1 down"},          {RI_MOUSE_BUTTON_4_UP, "x1 up"},
-        {RI_MOUSE_BUTTON_5_DOWN, "x2 down"},          {RI_MOUSE_BUTTON_5_UP, "x2 up"},
-    };
-    for (const auto& flag : table) {
-        if ((flags & flag.bit) != 0) {
-            spdlog::info("{}: {}", static_cast<void*>(device), flag.name);
-        }
-    }
-}
-
-void handle_input(HRAWINPUT handle) {
-    UINT size = 0;
-    GetRawInputData(handle, RID_INPUT, nullptr, &size, sizeof(RAWINPUTHEADER));
-    std::vector<std::byte> buffer(size);
-    if (GetRawInputData(handle, RID_INPUT, buffer.data(), &size, sizeof(RAWINPUTHEADER)) != size) {
-        return;
-    }
-
-    const auto* input = reinterpret_cast<const RAWINPUT*>(buffer.data());
-    if (input->header.dwType != RIM_TYPEMOUSE) {
-        return;
-    }
-
-    const HANDLE device = input->header.hDevice;
-    const RAWMOUSE& mouse = input->data.mouse;
-
-    auto [it, inserted] = g_stats.try_emplace(device);
-    if (inserted) {
-        spdlog::info("new mouse {}: {}", static_cast<void*>(device), device_name(device));
-    }
-
-    DeviceStats& stats = it->second;
-    ++stats.events;
-    if ((mouse.usFlags & MOUSE_MOVE_ABSOLUTE) != 0) {
-        spdlog::debug("{}: absolute {} {}", static_cast<void*>(device), mouse.lLastX, mouse.lLastY);
-    } else {
-        stats.dx += mouse.lLastX;
-        stats.dy += mouse.lLastY;
-    }
-
-    if ((mouse.usButtonFlags & RI_MOUSE_WHEEL) != 0) {
-        spdlog::info("{}: wheel {}", static_cast<void*>(device), static_cast<SHORT>(mouse.usButtonData));
-    }
-    log_buttons(device, mouse.usButtonFlags);
-}
-
-void print_stats() {
-    for (auto& [device, stats] : g_stats) {
-        if (stats.events == 0) {
-            continue;
-        }
-        spdlog::info("{}: {} events/s, dx {}, dy {}", static_cast<void*>(device), stats.events, stats.dx, stats.dy);
-        stats = {};
-    }
-}
-
-LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {
-    switch (message) {
-    case WM_INPUT:
-        handle_input(reinterpret_cast<HRAWINPUT>(lparam));
-        break;  // DefWindowProc must still run to release the input
-    case WM_INPUT_DEVICE_CHANGE:
-        if (wparam == GIDC_ARRIVAL) {
-            spdlog::info("mouse connected: {}", device_name(reinterpret_cast<HANDLE>(lparam)));
-        } else {
-            spdlog::info("mouse disconnected: {}", reinterpret_cast<void*>(lparam));
-        }
-        return 0;
-    case WM_TIMER:
-        if (wparam == stats_timer_id) {
-            print_stats();
-            return 0;
-        }
-        break;
-    default:
-        break;
-    }
-    return DefWindowProcW(window, message, wparam, lparam);
+    return "?";
 }
 
 BOOL WINAPI on_console_ctrl(DWORD) {
-    PostThreadMessageW(g_main_thread, WM_QUIT, 0, 0);
+    g_running = false;
     return TRUE;
 }
 
 }
 
 int main() {
-    g_main_thread = GetCurrentThreadId();
     SetConsoleOutputCP(CP_UTF8);
-
-    const HINSTANCE instance = GetModuleHandleW(nullptr);
-    WNDCLASSEXW window_class{};
-    window_class.cbSize = sizeof(window_class);
-    window_class.lpfnWndProc = window_proc;
-    window_class.hInstance = instance;
-    window_class.lpszClassName = L"turret_input_probe";
-    if (RegisterClassExW(&window_class) == 0) {
-        spdlog::critical("RegisterClassExW failed: {}", GetLastError());
-        return 1;
-    }
-
-    HWND window = CreateWindowExW(0, window_class.lpszClassName, L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr,
-                                  instance, nullptr);
-    if (window == nullptr) {
-        spdlog::critical("CreateWindowExW failed: {}", GetLastError());
-        return 1;
-    }
-
-    RAWINPUTDEVICE device{};
-    device.usUsagePage = 0x01;
-    device.usUsage = 0x02;
-    device.dwFlags = RIDEV_INPUTSINK | RIDEV_DEVNOTIFY;
-    device.hwndTarget = window;
-    if (RegisterRawInputDevices(&device, 1, sizeof(device)) == FALSE) {
-        spdlog::critical("RegisterRawInputDevices failed: {}", GetLastError());
-        return 1;
-    }
-
-    SetTimer(window, stats_timer_id, stats_period_ms, nullptr);
     SetConsoleCtrlHandler(on_console_ctrl, TRUE);
+
+    input::EventQueue queue(input::default_queue_capacity);
+    input::RawInputSource source;
+    try {
+        source.start(queue);
+    } catch (const input::InputError& error) {
+        spdlog::critical("{}", error.what());
+        return 1;
+    }
+
+    for (const auto& device : source.devices()) {
+        spdlog::info("mouse {:#x}: {}", device.id, device.name);
+    }
     spdlog::info("listening to raw mouse input, ctrl+c to exit");
 
-    MSG message{};
-    while (GetMessageW(&message, nullptr, 0, 0) > 0) {
-        TranslateMessage(&message);
-        DispatchMessageW(&message);
+    std::unordered_map<std::uint64_t, DeviceStats> stats;
+    std::uint64_t dropped_reported = 0;
+    auto next_stats = input::Clock::now() + stats_period;
+
+    while (g_running) {
+        input::drain(queue, [&](const input::Event& event) {
+            std::visit(Overloaded{
+                           [&](const input::Move& move) {
+                               auto& device = stats[event.device];
+                               ++device.moves;
+                               device.dx += move.dx;
+                               device.dy += move.dy;
+                           },
+                           [&](const input::Button& button) {
+                               spdlog::info("{:#x}: {} {}", event.device, to_string(button.button),
+                                            button.pressed ? "down" : "up");
+                           },
+                           [&](const input::Wheel& wheel) {
+                               spdlog::info("{:#x}: wheel {}", event.device, wheel.delta);
+                           },
+                       },
+                       event.data);
+        });
+
+        if (input::Clock::now() >= next_stats) {
+            next_stats += stats_period;
+            for (auto& [device, device_stats] : stats) {
+                if (device_stats.moves != 0) {
+                    spdlog::info("{:#x}: {} moves/s, dx {}, dy {}", device, device_stats.moves, device_stats.dx,
+                                 device_stats.dy);
+                }
+                device_stats = {};
+            }
+            if (const auto dropped = source.dropped(); dropped != dropped_reported) {
+                spdlog::warn("dropped {} events in total", dropped);
+                dropped_reported = dropped;
+            }
+        }
+
+        std::this_thread::sleep_for(drain_period);
     }
 
-    KillTimer(window, stats_timer_id);
-    DestroyWindow(window);
+    source.stop();
+    spdlog::info("stopped");
     return 0;
 }

@@ -7,6 +7,19 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(spdlog)
 
+# input -> control queue; v1.1 is the stable line, v2.0 is too fresh.
+# Header-only: its own CMakeLists is skipped (it trips CMake deprecation warnings)
+FetchContent_Declare(
+    SPSCQueue
+    URL https://github.com/rigtorp/SPSCQueue/archive/refs/tags/v1.1.zip
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+    SOURCE_SUBDIR no-cmake
+)
+FetchContent_MakeAvailable(SPSCQueue)
+add_library(SPSCQueue INTERFACE)
+add_library(SPSCQueue::SPSCQueue ALIAS SPSCQueue)
+target_include_directories(SPSCQueue SYSTEM INTERFACE ${spscqueue_SOURCE_DIR}/include)
+
 if(TURRET_BUILD_TESTS)
     # same CRT as the rest of the project, otherwise MSVC fails to link
     set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
