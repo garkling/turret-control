@@ -2,6 +2,8 @@ add_library(turret_transport STATIC
     inc/transport/sim_params.hpp
     inc/transport/sim_model.hpp
     src/sim_model.cpp
+    inc/transport/sim_turret_link.hpp
+    src/sim_turret_link.cpp
 )
 add_library(turret::transport ALIAS turret_transport)
 
