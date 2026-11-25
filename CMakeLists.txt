@@ -19,6 +19,7 @@ add_subdirectory(libs/input)
 add_subdirectory(libs/core)
 
 if(WIN32)
+    add_subdirectory(libs/platform)
     add_subdirectory(tools/input_probe)
 endif()
 

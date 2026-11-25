@@ -1,12 +1,15 @@
-add_library(turret_input INTERFACE
+add_library(turret_input STATIC
     inc/input/event.hpp
     inc/input/source.hpp
+    inc/input/scripted_source.hpp
+    src/scripted_source.cpp
 )
 add_library(turret::input ALIAS turret_input)
 
-target_include_directories(turret_input INTERFACE inc)
-target_compile_features(turret_input INTERFACE cxx_std_20)
-target_link_libraries(turret_input INTERFACE SPSCQueue::SPSCQueue)
+target_include_directories(turret_input PUBLIC inc)
+target_compile_features(turret_input PUBLIC cxx_std_20)
+target_link_libraries(turret_input PUBLIC SPSCQueue::SPSCQueue)
+turret_set_warnings(turret_input)
 
 if(WIN32)
     add_library(turret_raw_input STATIC
