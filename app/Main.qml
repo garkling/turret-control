@@ -8,43 +8,98 @@ ApplicationWindow {
 
     required property TurretViewModel vm
 
-    function ms(value) {
-        return value < 0 ? "—" : value.toFixed(1) + " ms"
-    }
-
     width: 1100
     height: 700
     visible: true
     title: qsTr("Turret Control")
     color: "#1e2226"
 
+    palette {
+        window: "#262b30"
+        windowText: "#c8ccd0"
+        base: "#1e2226"
+        alternateBase: "#2a2f34"
+        text: "#c8ccd0"
+        button: "#323940"
+        buttonText: "#c8ccd0"
+        highlight: "#e8743b"
+        highlightedText: "#1e2226"
+        light: "#4a5057"
+        midlight: "#3a4148"
+        mid: "#30363c"
+        dark: "#1a1e22"
+        shadow: "#101315"
+        placeholderText: "#6a7077"
+    }
+
     Shortcut {
         sequence: "Esc"
         onActivated: root.vm.deactivate()
     }
 
-    MouseArea {
-        id: viewport
-
+    RowLayout {
         anchors.fill: parent
-        enabled: !root.vm.active
-        // on release, so the press that activates never fires
-        onClicked: root.vm.activate(viewport.mapToItem(null, viewport.width / 2, viewport.height / 2))
-    }
+        spacing: 0
 
-    ColumnLayout {
-        anchors.centerIn: parent
-        spacing: 6
+        Item {
+            id: viewport
 
-        Label {
-            text: root.vm.active ? qsTr("Control active, Esc to leave") : qsTr("Click to take control")
-            font.pixelSize: 20
-            color: root.vm.active ? "#e8743b" : "#c8ccd0"
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+
+            MouseArea {
+                anchors.fill: parent
+                enabled: !root.vm.active
+                // on release, so the press that activates never fires
+                onClicked: root.vm.activate(viewport.mapToItem(null, viewport.width / 2, viewport.height / 2))
+            }
+
+            RowLayout {
+                anchors.fill: parent
+                anchors.margins: 24
+                anchors.bottomMargin: 64
+
+                // seen from above: 0° ahead, yaw+ to the right
+                Dial {
+                    label: qsTr("Yaw")
+                    minimum: root.vm.yawMin
+                    maximum: root.vm.yawMax
+                    value: root.vm.yaw
+                    target: root.vm.targetYaw
+                    zeroAngle: -90
+                    direction: 1
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                }
+
+                // seen from the left side: 0° level, pitch+ up
+                Dial {
+                    label: qsTr("Pitch")
+                    minimum: root.vm.pitchMin
+                    maximum: root.vm.pitchMax
+                    value: root.vm.pitch
+                    target: root.vm.targetPitch
+                    zeroAngle: 0
+                    direction: -1
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                }
+            }
+
+            Label {
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: 20
+                text: root.vm.active ? qsTr("Control active, Esc to leave") : qsTr("Click to take control")
+                font.pixelSize: 18
+                color: root.vm.active ? "#e8743b" : "#c8ccd0"
+            }
         }
-        Label { text: qsTr("Link: %1, %2").arg(root.vm.linkName).arg(root.vm.status) + (root.vm.fault ? " (" + root.vm.fault + ")" : "") }
-        Label { text: qsTr("Yaw: %1° (target %2°)").arg(root.vm.yaw.toFixed(1)).arg(root.vm.targetYaw.toFixed(1)) }
-        Label { text: qsTr("Pitch: %1° (target %2°)").arg(root.vm.pitch.toFixed(1)).arg(root.vm.targetPitch.toFixed(1)) }
-        Label { text: qsTr("Fire: %1, burst %2, shots %3").arg(root.vm.fireState).arg(root.vm.burst).arg(root.vm.shots) }
-        Label { text: qsTr("Latency: input %1, link %2").arg(root.ms(root.vm.inputLatencyMs)).arg(root.ms(root.vm.linkLatencyMs)) }
+
+        SidePanel {
+            vm: root.vm
+            Layout.preferredWidth: 300
+            Layout.fillHeight: true
+        }
     }
 }

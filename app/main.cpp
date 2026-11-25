@@ -3,6 +3,7 @@
 
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
+#include <QQuickStyle>
 #include <QQuickWindow>
 #include <QVariant>
 
@@ -14,6 +15,7 @@
 
 int main(int argc, char* argv[]) {
     QGuiApplication app(argc, argv);
+    QQuickStyle::setStyle(QStringLiteral("Fusion"));
 
     std::unique_ptr<Pipeline> pipeline;
     try {

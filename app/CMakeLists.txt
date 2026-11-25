@@ -1,4 +1,4 @@
-find_package(Qt6 6.8 REQUIRED COMPONENTS Quick Quick3D)
+find_package(Qt6 6.8 REQUIRED COMPONENTS Quick QuickControls2 Quick3D)
 qt_standard_project_setup(REQUIRES 6.8)
 
 qt_add_executable(turret_app
@@ -14,6 +14,8 @@ qt_add_qml_module(turret_app
     VERSION 1.0
     QML_FILES
         Main.qml
+        Dial.qml
+        SidePanel.qml
     SOURCES
         turret_view_model.hpp
         turret_view_model.cpp
@@ -22,6 +24,7 @@ qt_add_qml_module(turret_app
 target_compile_definitions(turret_app PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 target_link_libraries(turret_app PRIVATE
     Qt6::Quick
+    Qt6::QuickControls2
     Qt6::Quick3D
     turret::core
     turret::transport
