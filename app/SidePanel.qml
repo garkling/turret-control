@@ -13,6 +13,11 @@ Pane {
         return value < 0 ? "—" : value.toFixed(1) + " ms"
     }
 
+    // actual -> target
+    function angle(actual, target) {
+        return actual.toFixed(1) + "° → " + target.toFixed(1) + "°"
+    }
+
     function statusColor(status) {
         switch (status) {
         case "Ready": return "#6abf69"
@@ -60,6 +65,17 @@ Pane {
                 }
                 InfoRow { name: qsTr("Input latency"); value: panel.ms(panel.vm.inputLatencyMs) }
                 InfoRow { name: qsTr("Link latency"); value: panel.ms(panel.vm.linkLatencyMs) }
+            }
+        }
+
+        GroupBox {
+            title: qsTr("Aim")
+            Layout.fillWidth: true
+
+            ColumnLayout {
+                anchors.fill: parent
+                InfoRow { name: qsTr("Yaw"); value: panel.angle(panel.vm.yaw, panel.vm.targetYaw) }
+                InfoRow { name: qsTr("Pitch"); value: panel.angle(panel.vm.pitch, panel.vm.targetPitch) }
             }
         }
 

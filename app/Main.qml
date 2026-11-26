@@ -47,43 +47,16 @@ ApplicationWindow {
             Layout.fillWidth: true
             Layout.fillHeight: true
 
+            Scene {
+                anchors.fill: parent
+                vm: root.vm
+            }
+
             MouseArea {
                 anchors.fill: parent
                 enabled: !root.vm.active
                 // on release, so the press that activates never fires
                 onClicked: root.vm.activate(viewport.mapToItem(null, viewport.width / 2, viewport.height / 2))
-            }
-
-            RowLayout {
-                anchors.fill: parent
-                anchors.margins: 24
-                anchors.bottomMargin: 64
-
-                // seen from above: 0° ahead, yaw+ to the right
-                Dial {
-                    label: qsTr("Yaw")
-                    minimum: root.vm.yawMin
-                    maximum: root.vm.yawMax
-                    value: root.vm.yaw
-                    target: root.vm.targetYaw
-                    zeroAngle: -90
-                    direction: 1
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                }
-
-                // seen from the left side: 0° level, pitch+ up
-                Dial {
-                    label: qsTr("Pitch")
-                    minimum: root.vm.pitchMin
-                    maximum: root.vm.pitchMax
-                    value: root.vm.pitch
-                    target: root.vm.targetPitch
-                    zeroAngle: 0
-                    direction: -1
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                }
             }
 
             Label {

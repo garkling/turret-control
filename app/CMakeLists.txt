@@ -14,7 +14,7 @@ qt_add_qml_module(turret_app
     VERSION 1.0
     QML_FILES
         Main.qml
-        Dial.qml
+        Scene.qml
         SidePanel.qml
         Turret.qml
         assets/s1/chassis/S1Chassis.qml
@@ -49,3 +49,7 @@ target_link_libraries(turret_app PRIVATE
     user32
 )
 turret_set_warnings(turret_app)
+if(MSVC)
+    # C++ that qmlcachegen generates from QML bindings trips C4702 inside Qt headers
+    target_compile_options(turret_app PRIVATE /wd4702)
+endif()
