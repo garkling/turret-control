@@ -1,5 +1,6 @@
 #include <world/aim.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <numbers>
 
@@ -42,6 +43,7 @@ AimSolution required_aim(
     const double mount,
     const TurretGeometry& geometry,
     const turret::Limits& limits,
+    const double radius,
     const double speed
 ) noexcept {
     AimSolution solution;
@@ -63,7 +65,17 @@ AimSolution required_aim(
 
     const double reached = height_at(point, solution.yaw_deg, solution.pitch_deg, mount, geometry, speed);
     const bool hits = !std::isnan(reached) && std::abs(reached - point.y) < hit_tolerance;
-    solution.reachable = hits && solution.pitch_deg >= limits.pitch_min_deg && solution.pitch_deg <= limits.pitch_max_deg;
+    if (hits && solution.pitch_deg >= limits.pitch_min_deg && solution.pitch_deg <= limits.pitch_max_deg) {
+        solution.reach = Reach::Centre;
+    } else if (radius > 0) {
+        // one shot at the nearest limit tells whether the ball is still clipped
+        const double nearest = std::clamp(solution.pitch_deg, limits.pitch_min_deg, limits.pitch_max_deg);
+        const Target ball{point, radius};
+        const Impact impact = trace(fire(geometry, solution.yaw_deg, nearest, mount, speed), {&ball, 1});
+        if (impact.kind == Impact::Kind::Target) {
+            solution.reach = Reach::Edge;
+        }
+    }
     return solution;
 }
 

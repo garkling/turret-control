@@ -153,7 +153,8 @@ Pane {
                     onMoved: panel.arena.mountHeight = value
                 }
 
-                // bearing * distance, the pitch a shot needs (green within the limits, red out of reach)
+                // bearing * distance, the pitch a shot needs
+                // (green: within the limits, yellow: only the edge, red: out of reach)
                 // and how high the target is lifted
                 Repeater {
                     // the count, not the list: a new list on every change would rebuild the rows,
@@ -162,7 +163,9 @@ Pane {
 
                     delegate: GridLayout {
                         required property int index
-                        readonly property var modelData: panel.arena.targets[index] ?? ({ x: 0, y: 0, z: 0, radius: 0, lift: 0, bearing: 0, distance: 0, pitch: 0, reachable: false })
+                        readonly property var modelData: panel.arena.targets[index] ?? (
+                            { x: 0, y: 0, z: 0, radius: 0, lift: 0, bearing: 0, distance: 0, pitch: 0, reach: "none" }
+                        )
 
                         Layout.fillWidth: true
                         columns: 4
@@ -177,7 +180,7 @@ Pane {
                         Label {
                             text: (modelData.pitch >= 0 ? "+" : "") + modelData.pitch.toFixed(1) + "°"
                             font.family: "Consolas"
-                            color: modelData.reachable ? "#6abf69" : "#e05a4f"
+                            color: modelData.reach === "centre" ? "#6abf69" : modelData.reach === "edge" ? "#e8c33b" : "#e05a4f"
                         }
                         ToolButton {
                             text: "×"

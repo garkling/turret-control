@@ -87,7 +87,7 @@ TEST(World, RequiredAimHits) {
             const auto targets = one_target(floor_point);
             const world::Vec3 centre = targets[0].position;
             const world::AimSolution aim = world::required_aim(centre, mount, geometry, limits);
-            ASSERT_TRUE(aim.reachable) << floor_point.x << " " << floor_point.z << " mount " << mount;
+            ASSERT_EQ(aim.reach, world::Reach::Centre) << floor_point.x << " " << floor_point.z << " mount " << mount;
 
             // gravity makes it higher than the straight line
             const world::Vec3 axis = world::pitch_axis(geometry, mount);
@@ -126,10 +126,12 @@ TEST(World, TurretTooHigh) {
     const double mount = world::max_mount(limits, zone, geometry);
     const world::Targets targets = spread(zone);
     for (const world::Target& target : targets.all()) {
-        EXPECT_FALSE(world::required_aim(target.position, mount, geometry, limits).reachable);
+        EXPECT_EQ(world::required_aim(target.position, mount, geometry, limits, target.radius).reach, world::Reach::None);
     }
-    // just below it the farthest one is reachable again
-    EXPECT_TRUE(world::required_aim(targets.all()[0].position, mount - 0.1, geometry, limits).reachable);
+    // lower, the farthest one is clipped at pitch_min first, then hit in the centre
+    const world::Target& farthest = targets.all()[0];
+    EXPECT_EQ(world::required_aim(farthest.position, mount - 0.1, geometry, limits, farthest.radius).reach, world::Reach::Edge);
+    EXPECT_EQ(world::required_aim(farthest.position, mount - 0.2, geometry, limits, farthest.radius).reach, world::Reach::Centre);
 }
 
 TEST(World, TargetTooHigh) {
@@ -138,10 +140,15 @@ TEST(World, TargetTooHigh) {
     world::Targets targets = spread(zone);
     for (std::size_t i = 0; i < targets.all().size(); ++i) {
         targets.lift(i, lift);
-        EXPECT_FALSE(world::required_aim(targets.all()[i].position, 0, geometry, limits).reachable);
+        const world::Target& target = targets.all()[i];
+        EXPECT_EQ(world::required_aim(target.position, 0, geometry, limits, target.radius).reach, world::Reach::None);
     }
+    // lower, the farthest one is clipped at pitch_max first, then hit in the centre
+    const world::Target& farthest = targets.all()[0];
     targets.lift(0, lift - 0.1);
-    EXPECT_TRUE(world::required_aim(targets.all()[0].position, 0, geometry, limits).reachable);
+    EXPECT_EQ(world::required_aim(farthest.position, 0, geometry, limits, farthest.radius).reach, world::Reach::Edge);
+    targets.lift(0, lift - 0.2);
+    EXPECT_EQ(world::required_aim(farthest.position, 0, geometry, limits, farthest.radius).reach, world::Reach::Centre);
 }
 
 TEST(World, ReachShape) {
@@ -182,8 +189,25 @@ TEST(World, LiftedHit) {
     targets.add({1, 0, -2}, 1.0);
     const world::Vec3 centre = targets.all()[0].position;
     const world::AimSolution aim = world::required_aim(centre, 0, geometry, limits);
-    ASSERT_TRUE(aim.reachable);
+    ASSERT_EQ(aim.reach, world::Reach::Centre);
     const world::Impact impact = world::trace(world::fire(geometry, aim.yaw_deg, aim.pitch_deg, 0), targets.all());
+    EXPECT_EQ(impact.kind, world::Impact::Kind::Target);
+}
+
+TEST(World, EdgeShot) {
+    // raise the turret until the centre of a ball on the floor needs less than pitch_min:
+    // right after that the ball is only clipped, and a shot at pitch_min does hit it
+    world::Targets targets;
+    targets.add({0, 0, -2});
+    const world::Target& target = targets.all()[0];
+    double mount = 0;
+    while (world::required_aim(target.position, mount, geometry, limits, target.radius).reach == world::Reach::Centre) {
+        mount += 0.01;
+    }
+    const world::AimSolution aim = world::required_aim(target.position, mount, geometry, limits, target.radius);
+    EXPECT_EQ(aim.reach, world::Reach::Edge);
+    EXPECT_LT(aim.pitch_deg, limits.pitch_min_deg);
+    const world::Impact impact = world::trace(world::fire(geometry, aim.yaw_deg, limits.pitch_min_deg, mount), targets.all());
     EXPECT_EQ(impact.kind, world::Impact::Kind::Target);
 }
 

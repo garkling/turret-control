@@ -59,6 +59,11 @@ View3D {
         return t < 0 ? null : near.plus(far.minus(near).times(t))
     }
 
+    // green: the centre can be hit, yellow: only the edge at a pitch limit, red: nothing
+    function reachColor(reach) {
+        return reach === "centre" ? "#6abf69" : reach === "edge" ? "#e8c33b" : "#e05a4f"
+    }
+
     function preset(mode) {
         cameraMode = mode
         if (mode === "overview") {
@@ -283,7 +288,9 @@ View3D {
         delegate: Node {
             required property int index
             // a removed target's delegate may still read once before it goes
-            readonly property var modelData: view.arena.targets[index] ?? ({ x: 0, y: 0, z: 0, radius: 0, lift: 0, bearing: 0, distance: 0, pitch: 0, reachable: false })
+            readonly property var modelData: view.arena.targets[index] ?? (
+                { x: 0, y: 0, z: 0, radius: 0, lift: 0, bearing: 0, distance: 0, pitch: 0, reach: "none" }
+            )
 
             position: Qt.vector3d(modelData.x, modelData.y, modelData.z)
 
@@ -319,7 +326,7 @@ View3D {
                 castsShadows: false
                 opacity: 0.8
                 materials: PrincipledMaterial {
-                    baseColor: modelData.reachable ? "#6abf69" : "#e05a4f"
+                    baseColor: view.reachColor(modelData.reach)
                     lighting: PrincipledMaterial.NoLighting
                 }
             }

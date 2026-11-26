@@ -27,7 +27,7 @@ class ArenaModel : public QObject {
     Q_PROPERTY(double zoneMin READ zone_min CONSTANT)
     Q_PROPERTY(double zoneMax READ zone_max CONSTANT)
     Q_PROPERTY(int maxTargets READ max_targets CONSTANT)
-    // {x, y, z, radius, lift (cm), bearing (deg), distance (m), pitch (deg), reachable}
+    // {x, y, z, radius, lift (cm), bearing (deg), distance (m), pitch (deg), reach: centre | edge | none}
     Q_PROPERTY(QVariantList targets READ targets NOTIFY targetsChanged)
 
 public:

@@ -12,7 +12,8 @@ namespace world {
 /**
  * How far the setups go, so the operator can put targets out of reach both ways.
  * Each is the point where even the farthest target in the zone (the flattest angle,
- * the last to go out of reach) can no longer be hit, plus margin
+ * the last to go out of reach) can no longer be clipped: the aim goes to the ball's
+ * nearest edge, top or bottom, and margin covers the rest of its curve
  */
 
 // the turret on a platform this high: the farthest target on the floor needs less than pitch_min
@@ -30,7 +31,6 @@ namespace world {
     const turret::Limits& limits,
     const Zone& zone,
     const TurretGeometry& geometry,
-    double target_radius = 0.1,
     double margin = 0.05,
     double speed = bead_speed
 ) noexcept;

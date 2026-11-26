@@ -17,6 +17,15 @@ constexpr double new_target_distance = 2.0;
 constexpr double spacing = 0.4;
 constexpr double target_radius = 0.1;
 
+QString reach_name(const world::Reach reach) {
+    switch (reach) {
+    case world::Reach::Centre: return QStringLiteral("centre");
+    case world::Reach::Edge: return QStringLiteral("edge");
+    case world::Reach::None: return QStringLiteral("none");
+    }
+    return {};
+}
+
 world::Vec3 on_floor(const double bearing_deg, const double distance) {
     const double a = bearing_deg * std::numbers::pi / 180;
     return {distance * std::sin(a), 0, -distance * std::cos(a)};
@@ -27,7 +36,7 @@ world::Vec3 on_floor(const double bearing_deg, const double distance) {
 ArenaModel::ArenaModel(const turret::Limits& limits, QObject* parent)
     : QObject(parent),
       limits_(limits),
-      targets_(world::Zone{}, target_radius, world::max_lift(limits_, world::Zone{}, geometry_, target_radius)),
+      targets_(world::Zone{}, target_radius, world::max_lift(limits_, world::Zone{}, geometry_)),
       max_mount_(world::max_mount(limits_, targets_.zone(), geometry_, target_radius)) {
     targets_.add(on_floor(0, 2.0));
     targets_.add(on_floor(40, 1.4));
@@ -92,7 +101,7 @@ void ArenaModel::set_mount_height(const double value) {
 void ArenaModel::refresh() {
     list_.clear();
     for (const world::Target& target : targets_.all()) {
-        const world::AimSolution aim = world::required_aim(target.position, mount_, geometry_, limits_);
+        const world::AimSolution aim = world::required_aim(target.position, mount_, geometry_, limits_, target.radius);
         list_.append(QVariantMap{
             {"x", target.position.x * cm},
             {"y", target.position.y * cm},
@@ -102,7 +111,7 @@ void ArenaModel::refresh() {
             {"bearing", aim.yaw_deg},
             {"distance", world::horizontal_distance(target.position)},
             {"pitch", aim.pitch_deg},
-            {"reachable", aim.reachable},
+            {"reach", reach_name(aim.reach)},
         });
     }
     emit targetsChanged();
