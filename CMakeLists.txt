@@ -18,6 +18,7 @@ add_subdirectory(libs/contract)
 add_subdirectory(libs/input)
 add_subdirectory(libs/core)
 add_subdirectory(libs/transport)
+add_subdirectory(libs/world)
 
 if(WIN32)
     add_subdirectory(libs/platform)
