@@ -1,3 +1,4 @@
+#include "arena_model.hpp"
 #include "pipeline.hpp"
 #include "turret_view_model.hpp"
 
@@ -26,9 +27,13 @@ int main(int argc, char* argv[]) {
     }
 
     TurretViewModel view_model(pipeline->controller(), pipeline->capabilities());
+    ArenaModel arena(pipeline->capabilities().limits);
 
     QQmlApplicationEngine engine;
-    engine.setInitialProperties({{"vm", QVariant::fromValue(&view_model)}});
+    engine.setInitialProperties({
+        {"vm", QVariant::fromValue(&view_model)},
+        {"arena", QVariant::fromValue(&arena)},
+    });
     QObject::connect(
         &engine, &QQmlApplicationEngine::objectCreationFailed, &app,
         [] { QCoreApplication::exit(EXIT_FAILURE); }, Qt::QueuedConnection);

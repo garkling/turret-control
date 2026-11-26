@@ -8,6 +8,7 @@ Pane {
     id: panel
 
     required property TurretViewModel vm
+    required property ArenaModel arena
 
     function ms(value) {
         return value < 0 ? "—" : value.toFixed(1) + " ms"
@@ -45,8 +46,12 @@ Pane {
         Label { id: valueLabel; font.family: "Consolas"; color: "#c8ccd0" }
     }
 
-    ColumnLayout {
+    ScrollView {
         anchors.fill: parent
+        contentWidth: availableWidth
+
+    ColumnLayout {
+        width: parent.width
         spacing: 12
 
         GroupBox {
@@ -130,7 +135,82 @@ Pane {
             }
         }
 
-        Item { Layout.fillHeight: true }
+        GroupBox {
+            title: qsTr("Arena")
+            Layout.fillWidth: true
+
+            ColumnLayout {
+                anchors.fill: parent
+
+                InfoRow { name: qsTr("Turret height"); value: (panel.arena.mountHeight / 100).toFixed(2) + " m" }
+                Slider {
+                    Layout.fillWidth: true
+                    from: 0
+                    to: panel.arena.mountMax
+                    stepSize: 1
+                    value: panel.arena.mountHeight
+                    focusPolicy: Qt.NoFocus
+                    onMoved: panel.arena.mountHeight = value
+                }
+
+                // bearing * distance, the pitch a shot needs (green within the limits, red out of reach)
+                // and how high the target is lifted
+                Repeater {
+                    // the count, not the list: a new list on every change would rebuild the rows,
+                    // and a slider being dragged with them
+                    model: panel.arena.targets.length
+
+                    delegate: GridLayout {
+                        required property int index
+                        readonly property var modelData: panel.arena.targets[index] ?? ({ x: 0, y: 0, z: 0, radius: 0, lift: 0, bearing: 0, distance: 0, pitch: 0, reachable: false })
+
+                        Layout.fillWidth: true
+                        columns: 4
+                        rowSpacing: 0
+
+                        Label { text: "T" + (index + 1); color: "#c8ccd0" }
+                        Label {
+                            text: modelData.bearing.toFixed(0) + "° · " + modelData.distance.toFixed(1) + " m"
+                            color: "#8a9097"
+                            Layout.fillWidth: true
+                        }
+                        Label {
+                            text: (modelData.pitch >= 0 ? "+" : "") + modelData.pitch.toFixed(1) + "°"
+                            font.family: "Consolas"
+                            color: modelData.reachable ? "#6abf69" : "#e05a4f"
+                        }
+                        ToolButton {
+                            text: "×"
+                            focusPolicy: Qt.NoFocus
+                            onClicked: panel.arena.removeTarget(index)
+                        }
+
+                        Slider {
+                            Layout.columnSpan: 3
+                            Layout.fillWidth: true
+                            from: 0
+                            to: panel.arena.maxLift
+                            stepSize: 1
+                            value: modelData.lift
+                            focusPolicy: Qt.NoFocus
+                            onMoved: panel.arena.setTargetLift(index, value)
+                        }
+                        Label {
+                            text: (modelData.lift / 100).toFixed(2) + " m"
+                            font.family: "Consolas"
+                            color: "#8a9097"
+                        }
+                    }
+                }
+
+                Button {
+                    text: qsTr("Add target")
+                    enabled: panel.arena.targets.length < panel.arena.maxTargets
+                    focusPolicy: Qt.NoFocus
+                    onClicked: panel.arena.addTarget()
+                }
+            }
+        }
 
         Label {
             text: qsTr("Right button arms, left fires, wheel sets the burst")
@@ -138,5 +218,6 @@ Pane {
             wrapMode: Text.Wrap
             Layout.fillWidth: true
         }
+    }
     }
 }

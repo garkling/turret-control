@@ -7,6 +7,7 @@ ApplicationWindow {
     id: root
 
     required property TurretViewModel vm
+    required property ArenaModel arena
 
     width: 1100
     height: 700
@@ -52,12 +53,15 @@ ApplicationWindow {
 
                 anchors.fill: parent
                 vm: root.vm
+                arena: root.arena
             }
 
-            // while control is off: drag orbits the camera, the wheel zooms, a click takes control
+            // while control is off: drag a target to move it, drag elsewhere to orbit the camera,
+            // the wheel zooms, a click away from the targets takes control
             MouseArea {
                 property point last
                 property bool dragged: false
+                property int dragTarget: -1
 
                 anchors.fill: parent
                 enabled: !root.vm.active
@@ -65,18 +69,28 @@ ApplicationWindow {
                 onPressed: mouse => {
                     last = Qt.point(mouse.x, mouse.y)
                     dragged = false
+                    dragTarget = scene.targetAt(mouse.x, mouse.y)
                 }
                 onPositionChanged: mouse => {
                     if (!dragged && Math.hypot(mouse.x - last.x, mouse.y - last.y) < 5)
                         return
+                    if (dragTarget >= 0) {
+                        dragged = true
+                        // a lifted target slides in the plane of its centre, so it stays under the cursor
+                        const p = scene.planePoint(mouse.x, mouse.y, root.arena.targets[dragTarget].y)
+                        if (p)
+                            root.arena.moveTarget(dragTarget, p.x, p.z)
+                        return
+                    }
                     dragged = true
                     scene.orbit(mouse.x - last.x, mouse.y - last.y)
                     last = Qt.point(mouse.x, mouse.y)
                 }
                 // on release, so the press that activates never fires
                 onReleased: {
-                    if (!dragged)
+                    if (!dragged && dragTarget < 0)
                         root.vm.activate(viewport.mapToItem(null, viewport.width / 2, viewport.height / 2))
+                    dragTarget = -1
                 }
                 onWheel: wheel => scene.zoom(wheel.angleDelta.y / 120)
             }
@@ -120,7 +134,7 @@ ApplicationWindow {
                 anchors.left: parent.left
                 anchors.bottom: parent.bottom
                 anchors.margins: 16
-                text: root.vm.active ? qsTr("Control active, Esc to leave") : qsTr("Click to take control, drag to orbit, wheel to zoom")
+                text: root.vm.active ? qsTr("Control active, Esc to leave") : qsTr("Click to take control, drag to orbit or move a target, wheel to zoom")
                 font.pixelSize: 18
                 color: root.vm.active ? "#e8743b" : "#c8ccd0"
             }
@@ -128,6 +142,7 @@ ApplicationWindow {
 
         SidePanel {
             vm: root.vm
+            arena: root.arena
             Layout.preferredWidth: 300
             Layout.fillHeight: true
         }

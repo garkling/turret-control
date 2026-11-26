@@ -7,8 +7,8 @@ add_library(turret_world STATIC
     src/shot.cpp
     inc/world/aim.hpp
     src/aim.cpp
-    inc/world/mount.hpp
-    src/mount.cpp
+    inc/world/reach.hpp
+    src/reach.cpp
 )
 add_library(turret::world ALIAS turret_world)
 

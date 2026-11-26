@@ -1,0 +1,109 @@
+#include "arena_model.hpp"
+
+#include <world/aim.hpp>
+
+#include <QVariantMap>
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <numbers>
+
+namespace {
+
+constexpr double cm = 100;
+constexpr double new_target_distance = 2.0;
+// new targets keep at least this far from the others
+constexpr double spacing = 0.4;
+constexpr double target_radius = 0.1;
+
+world::Vec3 on_floor(const double bearing_deg, const double distance) {
+    const double a = bearing_deg * std::numbers::pi / 180;
+    return {distance * std::sin(a), 0, -distance * std::cos(a)};
+}
+
+}
+
+ArenaModel::ArenaModel(const turret::Limits& limits, QObject* parent)
+    : QObject(parent),
+      limits_(limits),
+      targets_(world::Zone{}, target_radius, world::max_lift(limits_, world::Zone{}, geometry_, target_radius)),
+      max_mount_(world::max_mount(limits_, targets_.zone(), geometry_, target_radius)) {
+    targets_.add(on_floor(0, 2.0));
+    targets_.add(on_floor(40, 1.4));
+    targets_.add(on_floor(-130, 2.6));
+    refresh();
+}
+
+void ArenaModel::addTarget() {
+    constexpr std::array bearings{0.0, 45.0, -45.0, 90.0, -90.0, 135.0, -135.0, 180.0};
+    for (const double bearing : bearings) {
+        const world::Vec3 spot = on_floor(bearing, new_target_distance);
+        const bool free = std::ranges::none_of(targets_.all(), [&](const world::Target& target) {
+            return world::horizontal_distance(target.position - spot) < spacing;
+        });
+        if (free) {
+            if (targets_.add(spot)) {
+                refresh();
+            }
+            return;
+        }
+    }
+}
+
+bool ArenaModel::valid(const int index) const noexcept {
+    return index >= 0 && static_cast<std::size_t>(index) < targets_.all().size();
+}
+
+void ArenaModel::removeTarget(const int index) {
+    if (!valid(index)) {
+        return;
+    }
+    targets_.remove(static_cast<std::size_t>(index));
+    refresh();
+}
+
+void ArenaModel::moveTarget(const int index, const double x, const double z) {
+    if (!valid(index)) {
+        return;
+    }
+    targets_.move(static_cast<std::size_t>(index), {x / cm, 0, z / cm});
+    refresh();
+}
+
+void ArenaModel::setTargetLift(const int index, const double lift) {
+    if (!valid(index)) {
+        return;
+    }
+    targets_.lift(static_cast<std::size_t>(index), lift / cm);
+    refresh();
+}
+
+void ArenaModel::set_mount_height(const double value) {
+    const double mount = std::clamp(value / cm, 0.0, max_mount_);
+    if (mount == mount_) {
+        return;
+    }
+    mount_ = mount;
+    emit mountChanged();
+    refresh();
+}
+
+void ArenaModel::refresh() {
+    list_.clear();
+    for (const world::Target& target : targets_.all()) {
+        const world::AimSolution aim = world::required_aim(target.position, mount_, geometry_, limits_);
+        list_.append(QVariantMap{
+            {"x", target.position.x * cm},
+            {"y", target.position.y * cm},
+            {"z", target.position.z * cm},
+            {"radius", target.radius * cm},
+            {"lift", target.lift * cm},
+            {"bearing", aim.yaw_deg},
+            {"distance", world::horizontal_distance(target.position)},
+            {"pitch", aim.pitch_deg},
+            {"reachable", aim.reachable},
+        });
+    }
+    emit targetsChanged();
+}

@@ -35,6 +35,8 @@ qt_add_qml_module(turret_app
     SOURCES
         turret_view_model.hpp
         turret_view_model.cpp
+        arena_model.hpp
+        arena_model.cpp
 )
 
 target_compile_definitions(turret_app PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
@@ -44,6 +46,7 @@ target_link_libraries(turret_app PRIVATE
     Qt6::Quick3D
     turret::core
     turret::transport
+    turret::world
     turret::raw_input
     turret::platform
     spdlog::spdlog

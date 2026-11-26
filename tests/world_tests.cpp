@@ -1,7 +1,7 @@
 #include <world/aim.hpp>
 #include <world/arena.hpp>
 #include <world/geometry.hpp>
-#include <world/mount.hpp>
+#include <world/reach.hpp>
 #include <world/shot.hpp>
 
 #include <turret/contract.hpp>
@@ -121,34 +121,70 @@ world::Targets spread(const world::Zone& zone) {
 
 }
 
-TEST(World, TooHigh) {
+TEST(World, TurretTooHigh) {
     const world::Zone zone;
-    const world::MountRange range = world::mount_range(limits, zone, geometry);
+    const double mount = world::max_mount(limits, zone, geometry);
     const world::Targets targets = spread(zone);
     for (const world::Target& target : targets.all()) {
-        EXPECT_FALSE(world::required_aim(target.position, range.max, geometry, limits).reachable);
+        EXPECT_FALSE(world::required_aim(target.position, mount, geometry, limits).reachable);
     }
-    // just inside the range the farthest one is reachable again
-    EXPECT_TRUE(world::required_aim(targets.all()[0].position, range.max - 0.1, geometry, limits).reachable);
+    // just below it the farthest one is reachable again
+    EXPECT_TRUE(world::required_aim(targets.all()[0].position, mount - 0.1, geometry, limits).reachable);
 }
 
-TEST(World, TooLow) {
+TEST(World, TargetTooHigh) {
     const world::Zone zone;
-    const world::MountRange range = world::mount_range(limits, zone, geometry);
-    const world::Targets targets = spread(zone);
-    for (const world::Target& target : targets.all()) {
-        EXPECT_FALSE(world::required_aim(target.position, range.min, geometry, limits).reachable);
+    const double lift = world::max_lift(limits, zone, geometry);
+    world::Targets targets = spread(zone);
+    for (std::size_t i = 0; i < targets.all().size(); ++i) {
+        targets.lift(i, lift);
+        EXPECT_FALSE(world::required_aim(targets.all()[i].position, 0, geometry, limits).reachable);
     }
-    EXPECT_TRUE(world::required_aim(targets.all()[0].position, range.min + 0.1, geometry, limits).reachable);
+    targets.lift(0, lift - 0.1);
+    EXPECT_TRUE(world::required_aim(targets.all()[0].position, 0, geometry, limits).reachable);
 }
 
-TEST(World, MountRangeShape) {
-    const world::MountRange range = world::mount_range(limits, {}, geometry);
-    // a platform up to about d*tan 25° and a pit down to about d*tan 30° at 3 m
-    EXPECT_GT(range.max, 1.0);
-    EXPECT_LT(range.max, 2.0);
-    EXPECT_LT(range.min, -1.5);
-    EXPECT_GT(range.min, -2.5);
+TEST(World, ReachShape) {
+    // about d·tan 25° for the platform and d·tan 30° for the target at 3 m
+    const double mount = world::max_mount(limits, {}, geometry);
+    EXPECT_GT(mount, 1.0);
+    EXPECT_LT(mount, 2.0);
+    const double lift = world::max_lift(limits, {}, geometry);
+    EXPECT_GT(lift, 1.5);
+    EXPECT_LT(lift, 2.5);
+}
+
+TEST(World, LiftClamp) {
+    world::Targets targets({}, 0.1, 1.5);
+    targets.add({0, 0, -2}, 0.5);
+    EXPECT_NEAR(targets.all()[0].lift, 0.5, eps);
+    EXPECT_NEAR(targets.all()[0].position.y, 0.6, eps);
+    targets.lift(0, 3);
+    EXPECT_NEAR(targets.all()[0].lift, 1.5, eps);
+    targets.lift(0, -1);
+    EXPECT_NEAR(targets.all()[0].lift, 0, eps);
+    EXPECT_NEAR(targets.all()[0].position.y, 0.1, eps);
+    EXPECT_NEAR(targets.all()[0].position.z, -2, eps);
+}
+
+TEST(World, MoveKeepsLift) {
+    world::Targets targets;
+    targets.add({0, 0, -2}, 0.7);
+    targets.move(0, {1, 0, 1});
+    EXPECT_NEAR(targets.all()[0].lift, 0.7, eps);
+    EXPECT_NEAR(targets.all()[0].position.y, 0.8, eps);
+    EXPECT_NEAR(targets.all()[0].position.x, 1, eps);
+}
+
+TEST(World, LiftedHit) {
+    // a target in the air: the solver accounts for the height, the shot hits it
+    world::Targets targets;
+    targets.add({1, 0, -2}, 1.0);
+    const world::Vec3 centre = targets.all()[0].position;
+    const world::AimSolution aim = world::required_aim(centre, 0, geometry, limits);
+    ASSERT_TRUE(aim.reachable);
+    const world::Impact impact = world::trace(world::fire(geometry, aim.yaw_deg, aim.pitch_deg, 0), targets.all());
+    EXPECT_EQ(impact.kind, world::Impact::Kind::Target);
 }
 
 TEST(World, ZoneClamp) {

@@ -7,8 +7,9 @@ View3D {
     id: view
 
     required property TurretViewModel vm
+    required property ArenaModel arena
     // the turret stands on a platform this high
-    property real platformHeight: 0
+    readonly property real mount: arena.mountHeight
 
     readonly property real floorSize: 1000
     readonly property real gridStep: 100
@@ -40,6 +41,24 @@ View3D {
         orbitDistance = Math.max(50, Math.min(900, orbitDistance * Math.pow(0.9, steps)))
     }
 
+    // index of the target under a point of the view, -1 if none
+    function targetAt(x, y) {
+        const hit = pick(x, y)
+        return hit.objectHit && hit.objectHit.targetIndex !== undefined ? hit.objectHit.targetIndex : -1
+    }
+
+    // where the ray through a point of the view crosses the horizontal plane at height,
+    // null when it doesn't
+    function planePoint(x, y, height) {
+        const near = mapTo3DScene(Qt.vector3d(x, y, 0))
+        const far = mapTo3DScene(Qt.vector3d(x, y, 1000))
+        const dy = far.y - near.y
+        if (Math.abs(dy) < 1e-6)
+            return null
+        const t = (height - near.y) / dy
+        return t < 0 ? null : near.plus(far.minus(near).times(t))
+    }
+
     function preset(mode) {
         cameraMode = mode
         if (mode === "overview") {
@@ -64,7 +83,7 @@ View3D {
 
     // the rig turns around a point above the turret, the camera sits on it looking at that point
     Node {
-        position: Qt.vector3d(0, view.platformHeight + 15, 0)
+        position: Qt.vector3d(0, view.mount + 15, 0)
         eulerRotation: Qt.vector3d(view.orbitPitch, view.orbitYaw, 0)
 
         PerspectiveCamera {
@@ -78,7 +97,7 @@ View3D {
 
     // behind and above the turret, turning with it
     Node {
-        y: view.platformHeight
+        y: view.mount
         eulerRotation.y: -view.vm.yaw
 
         PerspectiveCamera {
@@ -115,7 +134,6 @@ View3D {
         brightness: 0.5
     }
 
-    // floor and grid
     Model {
         source: "#Rectangle"
         eulerRotation.x: -90
@@ -224,12 +242,109 @@ View3D {
     Mark { bearing: view.vm.yawMin + 360; radius: view.ringRadius; label: view.vm.yawMin.toFixed(0) + "°" }
     Mark { bearing: 0; radius: view.ringRadius; label: "0°"; color: "#8a9097" }
 
+    // the zone targets can stand in
+    component ZoneRing: Node {
+        id: ring
+
+        required property real radius
+        required property int segments
+
+        Repeater3D {
+            model: ring.segments
+
+            delegate: Node {
+                required property int index
+
+                eulerRotation.y: index * 360 / ring.segments
+
+                Model {
+                    source: "#Cube"
+                    position: Qt.vector3d(0, 0.15, -ring.radius)
+                    scale: Qt.vector3d(2 * Math.PI * ring.radius / ring.segments / 100, 0.001, 0.008)
+                    castsShadows: false
+                    materials: PrincipledMaterial {
+                        baseColor: "#55606b"
+                        lighting: PrincipledMaterial.NoLighting
+                    }
+                }
+            }
+        }
+    }
+
+    ZoneRing { radius: view.arena.zoneMin; segments: 48 }
+    ZoneRing { radius: view.arena.zoneMax; segments: 180 }
+
+    // targets: a ball, a stand down to the floor when it is lifted, a disc on the floor
+    // green when a shot can reach it
+    Repeater3D {
+        // the count, not the list: a new list on every change would rebuild the targets mid-drag
+        model: view.arena.targets.length
+
+        delegate: Node {
+            required property int index
+            // a removed target's delegate may still read once before it goes
+            readonly property var modelData: view.arena.targets[index] ?? ({ x: 0, y: 0, z: 0, radius: 0, lift: 0, bearing: 0, distance: 0, pitch: 0, reachable: false })
+
+            position: Qt.vector3d(modelData.x, modelData.y, modelData.z)
+
+            Model {
+                // read by targetAt()
+                property int targetIndex: index
+
+                source: "#Sphere"
+                pickable: true
+                scale: Qt.vector3d(modelData.radius / 50, modelData.radius / 50, modelData.radius / 50)
+                castsShadows: true
+                materials: PrincipledMaterial {
+                    baseColor: "#d9534f"
+                    roughness: 0.4
+                }
+            }
+
+            Model {
+                visible: modelData.lift > 0
+                source: "#Cylinder"
+                y: -modelData.y + modelData.lift / 2
+                scale: Qt.vector3d(0.015, modelData.lift / 100, 0.015)
+                materials: PrincipledMaterial {
+                    baseColor: "#6a7077"
+                    roughness: 0.6
+                }
+            }
+
+            Model {
+                source: "#Cylinder"
+                y: -modelData.y + 0.3
+                scale: Qt.vector3d(modelData.radius * 1.4 / 50, 0.002, modelData.radius * 1.4 / 50)
+                castsShadows: false
+                opacity: 0.8
+                materials: PrincipledMaterial {
+                    baseColor: modelData.reachable ? "#6abf69" : "#e05a4f"
+                    lighting: PrincipledMaterial.NoLighting
+                }
+            }
+
+            // the label turns to the camera so it always reads
+            Node {
+                y: modelData.radius + 12
+                rotation: view.camera.sceneRotation
+
+                Text {
+                    anchors.centerIn: parent
+                    text: "T" + (index + 1)
+                    color: "#c8ccd0"
+                    font.pixelSize: 10
+                }
+            }
+        }
+    }
+
     // platform under the turret
     Model {
-        visible: view.platformHeight > 0
+        visible: view.mount > 0
         source: "#Cube"
-        y: view.platformHeight / 2
-        scale: Qt.vector3d(0.4, view.platformHeight / 100, 0.4)
+        y: view.mount / 2
+        scale: Qt.vector3d(0.4, view.mount / 100, 0.4)
         castsShadows: true
         receivesShadows: true
         materials: PrincipledMaterial {
@@ -241,13 +356,13 @@ View3D {
     Turret {
         id: turret
 
-        y: view.platformHeight
+        y: view.mount
         yaw: view.vm.yaw
         pitch: view.vm.pitch
     }
 
     Turret {
-        y: view.platformHeight
+        y: view.mount
         ghost: true
         visible: view.vm.active
             && (Math.abs(view.vm.targetYaw - view.vm.yaw) > view.ghostThreshold
