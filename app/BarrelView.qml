@@ -2,11 +2,14 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick3D
 
-// what the barrel looks at: the main scene through the camera at the muzzle, with a crosshair
+// what the barrel looks at: the main scene through the camera at the muzzle, with a crosshair.
+// Clicking it asks for the full first-person view
 Rectangle {
     id: inset
 
     required property View3D source
+
+    signal clicked()
 
     color: "#1e2226"
     border.color: "#4a5057"
@@ -24,21 +27,14 @@ Rectangle {
         }
     }
 
-    Item {
+    Crosshair {
         anchors.centerIn: parent
-        width: 40
-        height: 40
+    }
 
-        Rectangle { anchors.centerIn: parent; width: 40; height: 1; color: "#e8743b" }
-        Rectangle { anchors.centerIn: parent; width: 1; height: 40; color: "#e8743b" }
-        Rectangle {
-            anchors.centerIn: parent
-            width: 14
-            height: 14
-            radius: 7
-            color: "transparent"
-            border.color: "#e8743b"
-        }
+    MouseArea {
+        anchors.fill: parent
+        cursorShape: Qt.PointingHandCursor
+        onClicked: inset.clicked()
     }
 
     Label {

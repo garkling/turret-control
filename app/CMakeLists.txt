@@ -16,6 +16,7 @@ qt_add_qml_module(turret_app
         Main.qml
         Scene.qml
         BarrelView.qml
+        Crosshair.qml
         SidePanel.qml
         Turret.qml
         assets/s1/chassis/S1Chassis.qml

@@ -105,7 +105,8 @@ ApplicationWindow {
                     model: [
                         { mode: "overview", label: qsTr("Overview") },
                         { mode: "behind", label: qsTr("Behind") },
-                        { mode: "top", label: qsTr("Top") }
+                        { mode: "top", label: qsTr("Top") },
+                        { mode: "barrel", label: qsTr("Barrel") }
                     ]
 
                     delegate: Button {
@@ -121,20 +122,34 @@ ApplicationWindow {
                 }
             }
 
+            // first person: the scene itself is the barrel view, so the inset goes away
+            Crosshair {
+                anchors.centerIn: parent
+                visible: scene.cameraMode === "barrel"
+                size: 64
+            }
+
             BarrelView {
+                visible: scene.cameraMode !== "barrel"
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
                 anchors.margins: 12
                 width: Math.min(parent.width * 0.35, 360)
                 height: width * 0.6
                 source: scene
+                onClicked: {
+                    if (!root.vm.active)
+                        scene.preset("barrel")
+                }
             }
 
             Label {
                 anchors.left: parent.left
                 anchors.bottom: parent.bottom
                 anchors.margins: 16
-                text: root.vm.active ? qsTr("Control active, Esc to leave") : qsTr("Click to take control, drag to orbit or move a target, wheel to zoom")
+                text: root.vm.active ? qsTr("Control active, Esc to leave") : (scene.cameraMode === "overview" || scene.cameraMode === "top"
+                          ? qsTr("Click to take control, drag to orbit or move a target, wheel to zoom")
+                          : qsTr("Click to take control, drag to move a target"))
                 font.pixelSize: 18
                 color: root.vm.active ? "#e8743b" : "#c8ccd0"
             }

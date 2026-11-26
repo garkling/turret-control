@@ -17,7 +17,8 @@ View3D {
     // the ghost shows only when the target is visibly away from the turret
     readonly property real ghostThreshold: 0.5
 
-    // cameras: "overview" and "top" share the orbit rig, "behind" rides on the turret's yaw
+    // cameras: "overview" and "top" share the orbit rig, "behind" rides on the turret's yaw,
+    // "barrel" sits over the barrel like a gun sight
     property string cameraMode: "overview"
     readonly property PerspectiveCamera barrelCamera: barrelCam
     property real orbitYaw: 0
@@ -28,7 +29,7 @@ View3D {
     readonly property real orbitSpeed: 0.3
 
     function orbit(dx, dy) {
-        if (cameraMode === "behind")
+        if (cameraMode === "behind" || cameraMode === "barrel")
             return
         orbitYaw -= dx * orbitSpeed
         orbitPitch = Math.max(-89, Math.min(-3, orbitPitch - dy * orbitSpeed))
@@ -36,7 +37,7 @@ View3D {
 
     // wheel steps, + zooms in
     function zoom(steps) {
-        if (cameraMode === "behind")
+        if (cameraMode === "behind" || cameraMode === "barrel")
             return
         orbitDistance = Math.max(50, Math.min(900, orbitDistance * Math.pow(0.9, steps)))
     }
@@ -97,7 +98,7 @@ View3D {
         antialiasingQuality: SceneEnvironment.High
     }
 
-    camera: cameraMode === "behind" ? behindCam : orbitCam
+    camera: cameraMode === "behind" ? behindCam : cameraMode === "barrel" ? sightCam : orbitCam
 
     // the rig turns around a point above the turret, the camera sits on it looking at that point
     Node {
@@ -128,7 +129,18 @@ View3D {
         }
     }
 
-    // at the muzzle, looking along the barrel; drawn in the inset view
+    // first person over the barrel, for the whole view in "barrel" mode
+    PerspectiveCamera {
+        id: sightCam
+
+        position: turret.sight.scenePosition
+        rotation: turret.sight.sceneRotation
+        fieldOfView: 50
+        clipNear: 1
+        clipFar: 5000
+    }
+
+    // at the muzzle, looking along the barrel: the inset view
     PerspectiveCamera {
         id: barrelCam
 
