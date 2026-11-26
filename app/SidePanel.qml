@@ -93,6 +93,21 @@ Pane {
                 InfoRow { name: qsTr("State"); value: panel.vm.fireState; valueColor: panel.fireColor(panel.vm.fireState) }
                 InfoRow { name: qsTr("Burst"); value: panel.vm.burst }
                 InfoRow { name: qsTr("Shots"); value: panel.vm.shots }
+                RowLayout {
+                    Layout.fillWidth: true
+
+                    Label { text: qsTr("Hits"); color: "#8a9097"; Layout.fillWidth: true }
+                    Label {
+                        text: panel.arena.hits + " / " + panel.arena.traced
+                        font.family: "Consolas"
+                        color: "#c8ccd0"
+                    }
+                    ToolButton {
+                        text: "↺"
+                        focusPolicy: Qt.NoFocus
+                        onClicked: panel.arena.resetHits()
+                    }
+                }
             }
         }
 

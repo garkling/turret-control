@@ -1,6 +1,7 @@
 #include "arena_model.hpp"
 
 #include <world/aim.hpp>
+#include <world/shot.hpp>
 
 #include <QVariantMap>
 
@@ -16,6 +17,12 @@ constexpr double new_target_distance = 2.0;
 // new targets keep at least this far from the others
 constexpr double spacing = 0.4;
 constexpr double target_radius = 0.1;
+
+constexpr int path_pieces = 4;
+
+QVariantMap point(const world::Vec3& p) {
+    return {{"x", p.x * cm}, {"y", p.y * cm}, {"z", p.z * cm}};
+}
 
 QString reach_name(const world::Reach reach) {
     switch (reach) {
@@ -86,6 +93,63 @@ void ArenaModel::setTargetLift(const int index, const double lift) {
     }
     targets_.lift(static_cast<std::size_t>(index), lift / cm);
     refresh();
+}
+
+void ArenaModel::resetHits() {
+    hits_ = 0;
+    traced_ = 0;
+    emit shotsChanged();
+}
+
+void ArenaModel::observe(const turret::State& state) {
+    // the first state, or a reconnect that restarted the counter: nothing to trace yet
+    if (!last_fired_ || state.shots_fired < *last_fired_) {
+        last_fired_ = state.shots_fired;
+        return;
+    }
+    const std::uint32_t fired = state.shots_fired - *last_fired_;
+    last_fired_ = state.shots_fired;
+    for (std::uint32_t i = 0; i < fired; ++i) {
+        trace(state.yaw_deg, state.pitch_deg);
+    }
+    if (fired > 0) {
+        emit shotsChanged();
+    }
+}
+
+void ArenaModel::trace(const double yaw_deg, const double pitch_deg) {
+    const world::Shot shot = world::fire(geometry_, yaw_deg, pitch_deg, mount_);
+    const world::Impact impact = world::trace(shot, targets_.all());
+
+    QVariantList points;
+    for (int k = 0; k <= path_pieces; ++k) {
+        points.append(point(world::position(shot, impact.time * k / path_pieces)));
+    }
+    QString result;
+    switch (impact.kind) {
+    case world::Impact::Kind::Target: result = QStringLiteral("hit"); break;
+    case world::Impact::Kind::Floor: result = QStringLiteral("miss"); break;
+    case world::Impact::Kind::None: result = QStringLiteral("none"); break;
+    }
+
+    const QVariantMap entry{
+        {"id", next_shot_},
+        {"points", points},
+        {"result", result},
+        {"target", static_cast<int>(impact.target)},
+        {"impact", point(impact.point)},
+    };
+    const auto slot = static_cast<qsizetype>(static_cast<std::size_t>(next_shot_) % shot_slots_);
+    if (slot < shots_.size()) {
+        shots_[slot] = entry;
+    } else {
+        shots_.append(entry);
+    }
+    ++next_shot_;
+    ++traced_;
+    if (impact.kind == world::Impact::Kind::Target) {
+        ++hits_;
+    }
 }
 
 void ArenaModel::set_mount_height(const double value) {

@@ -61,6 +61,9 @@ public:
     Q_INVOKABLE void activate(QPointF point);
     Q_INVOKABLE void deactivate();
 
+    // the newest snapshot, for the rest of the app
+    [[nodiscard]] const core::Snapshot& snapshot() const noexcept { return snapshot_; }
+
     [[nodiscard]] QString link_name() const { return link_name_; }
     [[nodiscard]] double yaw_min() const noexcept { return limits_.yaw_min_deg; }
     [[nodiscard]] double yaw_max() const noexcept { return limits_.yaw_max_deg; }

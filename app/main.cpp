@@ -45,6 +45,12 @@ int main(int argc, char* argv[]) {
         return EXIT_FAILURE;
     }
     view_model.attach(window);
+    // shots are traced on the GUI thread, from the state the view model has just taken
+    QObject::connect(&view_model, &TurretViewModel::updated, &arena, [&view_model, &arena] {
+        if (const auto& state = view_model.snapshot().state) {
+            arena.observe(*state);
+        }
+    });
 
     return QGuiApplication::exec();
 }

@@ -59,6 +59,19 @@ View3D {
         return t < 0 ? null : near.plus(far.minus(near).times(t))
     }
 
+    // rotation that turns +Y (a #Cylinder's axis) along the segment a -> b
+    function segmentRotation(a, b) {
+        const d = b.minus(a).normalized()
+        const axis = Qt.vector3d(0, 1, 0).crossProduct(d)
+        const sin = axis.length()
+        const cos = d.y
+        if (sin < 1e-6)
+            return cos > 0 ? Qt.quaternion(1, 0, 0, 0) : Qt.quaternion(0, 1, 0, 0)
+        const half = Math.atan2(sin, cos) / 2
+        const n = axis.times(Math.sin(half) / sin)
+        return Qt.quaternion(Math.cos(half), n.x, n.y, n.z)
+    }
+
     // green: the centre can be hit, yellow: only the edge at a pitch limit, red: nothing
     function reachColor(reach) {
         return reach === "centre" ? "#6abf69" : reach === "edge" ? "#e8c33b" : "#e05a4f"
@@ -341,6 +354,81 @@ View3D {
                     text: "T" + (index + 1)
                     color: "#c8ccd0"
                     font.pixelSize: 10
+                }
+            }
+        }
+    }
+
+    // shots: the path fades out quickly, the mark where it ended stays a little longer
+    Repeater3D {
+        // a fixed count of slots
+        model: view.arena.shotSlots
+
+        delegate: Node {
+            id: shotNode
+
+            required property int index
+            readonly property var shot: view.arena.shots[index] ?? null
+            property int shownId: -1
+            property real trail: 0
+            property real mark: 0
+
+            function show() {
+                if (!shot || shot.id === shownId)
+                    return
+                shownId = shot.id
+                trailFade.restart()
+                markFade.restart()
+            }
+
+            onShotChanged: show()
+            Component.onCompleted: show()
+
+            NumberAnimation on trail { id: trailFade; running: false; from: 1; to: 0; duration: 800 }
+            NumberAnimation on mark { id: markFade; running: false; from: 1; to: 0; duration: 3000; easing.type: Easing.InQuad }
+
+            Repeater3D {
+                model: shotNode.shot ? shotNode.shot.points.length - 1 : 0
+
+                delegate: Model {
+                    required property int index
+                    readonly property vector3d a: {
+                        const p = shotNode.shot.points[index]
+                        return Qt.vector3d(p.x, p.y, p.z)
+                    }
+                    readonly property vector3d b: {
+                        const p = shotNode.shot.points[index + 1]
+                        return Qt.vector3d(p.x, p.y, p.z)
+                    }
+
+                    visible: shotNode.trail > 0
+                    opacity: shotNode.trail
+                    source: "#Cylinder"
+                    position: a.plus(b).times(0.5)
+                    rotation: view.segmentRotation(a, b)
+                    scale: Qt.vector3d(0.006, b.minus(a).length() / 100, 0.006)
+                    castsShadows: false
+                    materials: PrincipledMaterial {
+                        baseColor: "#ffb347"
+                        lighting: PrincipledMaterial.NoLighting
+                    }
+                }
+            }
+
+            // a hit: a green spark on the ball
+            // a miss: a red spot on the floor
+            Model {
+                visible: shotNode.shot !== null && shotNode.shot.result !== "none" && shotNode.mark > 0
+                opacity: shotNode.mark
+                source: shotNode.shot && shotNode.shot.result === "hit" ? "#Sphere" : "#Cylinder"
+                position: shotNode.shot
+                    ? Qt.vector3d(shotNode.shot.impact.x, shotNode.shot.impact.y + (shotNode.shot.result === "miss" ? 0.4 : 0), shotNode.shot.impact.z)
+                    : Qt.vector3d(0, 0, 0)
+                scale: shotNode.shot && shotNode.shot.result === "hit" ? Qt.vector3d(0.05, 0.05, 0.05) : Qt.vector3d(0.06, 0.002, 0.06)
+                castsShadows: false
+                materials: PrincipledMaterial {
+                    baseColor: shotNode.shot && shotNode.shot.result === "hit" ? "#6abf69" : "#e05a4f"
+                    lighting: PrincipledMaterial.NoLighting
                 }
             }
         }
