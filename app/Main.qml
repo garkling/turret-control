@@ -48,22 +48,79 @@ ApplicationWindow {
             Layout.fillHeight: true
 
             Scene {
+                id: scene
+
                 anchors.fill: parent
                 vm: root.vm
             }
 
+            // while control is off: drag orbits the camera, the wheel zooms, a click takes control
             MouseArea {
+                property point last
+                property bool dragged: false
+
                 anchors.fill: parent
                 enabled: !root.vm.active
+
+                onPressed: mouse => {
+                    last = Qt.point(mouse.x, mouse.y)
+                    dragged = false
+                }
+                onPositionChanged: mouse => {
+                    if (!dragged && Math.hypot(mouse.x - last.x, mouse.y - last.y) < 5)
+                        return
+                    dragged = true
+                    scene.orbit(mouse.x - last.x, mouse.y - last.y)
+                    last = Qt.point(mouse.x, mouse.y)
+                }
                 // on release, so the press that activates never fires
-                onClicked: root.vm.activate(viewport.mapToItem(null, viewport.width / 2, viewport.height / 2))
+                onReleased: {
+                    if (!dragged)
+                        root.vm.activate(viewport.mapToItem(null, viewport.width / 2, viewport.height / 2))
+                }
+                onWheel: wheel => scene.zoom(wheel.angleDelta.y / 120)
+            }
+
+            Row {
+                anchors.left: parent.left
+                anchors.top: parent.top
+                anchors.margins: 12
+                spacing: 6
+
+                Repeater {
+                    model: [
+                        { mode: "overview", label: qsTr("Overview") },
+                        { mode: "behind", label: qsTr("Behind") },
+                        { mode: "top", label: qsTr("Top") }
+                    ]
+
+                    delegate: Button {
+                        required property var modelData
+
+                        text: modelData.label
+                        checkable: true
+                        checked: scene.cameraMode === modelData.mode
+                        highlighted: checked
+                        focusPolicy: Qt.NoFocus
+                        onClicked: scene.preset(modelData.mode)
+                    }
+                }
+            }
+
+            BarrelView {
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                anchors.margins: 12
+                width: Math.min(parent.width * 0.35, 360)
+                height: width * 0.6
+                source: scene
             }
 
             Label {
-                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.left: parent.left
                 anchors.bottom: parent.bottom
-                anchors.bottomMargin: 20
-                text: root.vm.active ? qsTr("Control active, Esc to leave") : qsTr("Click to take control")
+                anchors.margins: 16
+                text: root.vm.active ? qsTr("Control active, Esc to leave") : qsTr("Click to take control, drag to orbit, wheel to zoom")
                 font.pixelSize: 18
                 color: root.vm.active ? "#e8743b" : "#c8ccd0"
             }

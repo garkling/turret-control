@@ -16,6 +16,43 @@ View3D {
     // the ghost shows only when the target is visibly away from the turret
     readonly property real ghostThreshold: 0.5
 
+    // cameras: "overview" and "top" share the orbit rig, "behind" rides on the turret's yaw
+    property string cameraMode: "overview"
+    readonly property PerspectiveCamera barrelCamera: barrelCam
+    property real orbitYaw: 0
+    property real orbitPitch: -25
+    property real orbitDistance: 180
+
+    // degrees per pixel of drag
+    readonly property real orbitSpeed: 0.3
+
+    function orbit(dx, dy) {
+        if (cameraMode === "behind")
+            return
+        orbitYaw -= dx * orbitSpeed
+        orbitPitch = Math.max(-89, Math.min(-3, orbitPitch - dy * orbitSpeed))
+    }
+
+    // wheel steps, + zooms in
+    function zoom(steps) {
+        if (cameraMode === "behind")
+            return
+        orbitDistance = Math.max(50, Math.min(900, orbitDistance * Math.pow(0.9, steps)))
+    }
+
+    function preset(mode) {
+        cameraMode = mode
+        if (mode === "overview") {
+            orbitYaw = 0
+            orbitPitch = -25
+            orbitDistance = 180
+        } else if (mode === "top") {
+            orbitYaw = 0
+            orbitPitch = -89
+            orbitDistance = 450
+        }
+    }
+
     environment: SceneEnvironment {
         backgroundMode: SceneEnvironment.Color
         clearColor: "#1e2226"
@@ -23,15 +60,46 @@ View3D {
         antialiasingQuality: SceneEnvironment.High
     }
 
-    camera: overview
+    camera: cameraMode === "behind" ? behindCam : orbitCam
 
+    // the rig turns around a point above the turret, the camera sits on it looking at that point
+    Node {
+        position: Qt.vector3d(0, view.platformHeight + 15, 0)
+        eulerRotation: Qt.vector3d(view.orbitPitch, view.orbitYaw, 0)
+
+        PerspectiveCamera {
+            id: orbitCam
+
+            z: view.orbitDistance
+            clipNear: 2
+            clipFar: 5000
+        }
+    }
+
+    // behind and above the turret, turning with it
+    Node {
+        y: view.platformHeight
+        eulerRotation.y: -view.vm.yaw
+
+        PerspectiveCamera {
+            id: behindCam
+
+            position: Qt.vector3d(0, 45, 80)
+            eulerRotation.x: -12
+            clipNear: 2
+            clipFar: 5000
+        }
+    }
+
+    // at the muzzle, looking along the barrel; drawn in the inset view
     PerspectiveCamera {
-        id: overview
+        id: barrelCam
 
-        position: Qt.vector3d(0, 85, 150)
-        clipNear: 2
+        position: turret.muzzle.scenePosition
+        rotation: turret.muzzle.sceneRotation
+        fieldOfView: 30
+        clipNear: 1
         clipFar: 5000
-        Component.onCompleted: lookAt(Qt.vector3d(0, 12, -20))
     }
 
     DirectionalLight {
@@ -171,6 +239,8 @@ View3D {
     }
 
     Turret {
+        id: turret
+
         y: view.platformHeight
         yaw: view.vm.yaw
         pitch: view.vm.pitch
