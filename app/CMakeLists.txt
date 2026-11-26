@@ -16,6 +16,21 @@ qt_add_qml_module(turret_app
         Main.qml
         Dial.qml
         SidePanel.qml
+        Turret.qml
+        assets/s1/chassis/S1Chassis.qml
+        assets/s1/yaw/S1Yaw.qml
+        assets/s1/pitch/S1Pitch.qml
+    RESOURCES
+        assets/s1/chassis/meshes/s1Chassis_mesh.mesh
+        assets/s1/chassis/maps/textureData.png
+        assets/s1/chassis/maps/textureData8.png
+        assets/s1/chassis/maps/textureData11.png
+        assets/s1/chassis/maps/textureData14.png
+        assets/s1/yaw/meshes/s1Yaw_mesh.mesh
+        assets/s1/yaw/maps/textureData.png
+        assets/s1/pitch/meshes/s1Pitch_mesh.mesh
+        assets/s1/pitch/maps/textureData.png
+        assets/s1/pitch/maps/textureData9.png
     SOURCES
         turret_view_model.hpp
         turret_view_model.cpp

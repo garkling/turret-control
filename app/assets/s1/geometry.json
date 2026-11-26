@@ -1,0 +1,24 @@
+{
+  "units": "metres, glTF axes: Y up, -Z forward",
+  "size": [
+    0.20903,
+    0.27673,
+    0.26865
+  ],
+  "yaw_pivot": [
+    0.0,
+    0.1065,
+    -0.0
+  ],
+  "pitch_pivot": [
+    0.0,
+    0.16737,
+    0.00012
+  ],
+  "muzzle": [
+    0.0,
+    0.15885,
+    -0.12985
+  ],
+  "barrel_raised_deg": 1.9
+}
