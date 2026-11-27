@@ -8,6 +8,7 @@ add_library(turret_session STATIC
     src/recording_link.cpp
     src/codec.hpp
     src/codec.cpp
+    src/text.hpp
 )
 add_library(turret::session ALIAS turret_session)
 

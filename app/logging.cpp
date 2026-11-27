@@ -77,13 +77,16 @@ void forward_qt(const QtMsgType type, const QMessageLogContext& context, const Q
 
 }
 
-void setup_logging(const std::filesystem::path& dir, const spdlog::level::level_enum file_level) {
+Logging::Logging(const std::filesystem::path& dir, const spdlog::level::level_enum file_level) {
     const auto console = std::make_shared<spdlog::sinks::stdout_color_sink_mt>();
     console->set_level(std::max(file_level, spdlog::level::info));
     console->set_formatter(std::make_unique<AsciiFormatter>("[%Y-%m-%d %H:%M:%S.%e] [%^%l%$] %v"));
     std::vector<spdlog::sink_ptr> sinks{console};
 
     const std::filesystem::path path = (dir / "logs" / "turret.log").make_preferred();
+    // path.string() throws on characters outside the ANSI code page, the UTF-8 form never does
+    const std::u8string utf8 = path.u8string();
+    const std::string shown(utf8.begin(), utf8.end());
     std::string error;
     try {
         std::filesystem::create_directories(path.parent_path());
@@ -103,8 +106,14 @@ void setup_logging(const std::filesystem::path& dir, const spdlog::level::level_
     qInstallMessageHandler(forward_qt);
 
     if (!error.empty()) {
-        spdlog::error("log file {} wasn't opened, logging to the console only: {}", path.string(), error);
+        spdlog::error("log file {} wasn't opened, logging to the console only: {}", shown, error);
         return;
     }
-    spdlog::info("log file {}", path.string());
+    spdlog::info("log file {}", shown);
+}
+
+Logging::~Logging() {
+    qInstallMessageHandler(nullptr);
+    spdlog::shutdown();
+    spdlog::set_default_logger(std::make_shared<spdlog::logger>("turret"));
 }

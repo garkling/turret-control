@@ -6,9 +6,17 @@
 #include <filesystem>
 
 /**
- * The default spdlog logger writes to the console and to logs/turret.log in dir.
- * Qt's own messages, QML errors among them, go to the same logger.
+ * While it lives, the default spdlog logger writes to the console and to
+ * logs/turret.log in dir, and Qt's own messages, QML errors among them, go to
+ * the same logger. The destructor gives Qt its own handler back and stops spdlog
  */
-void setup_logging(const std::filesystem::path& dir, spdlog::level::level_enum file_level);
+class Logging {
+public:
+    Logging(const std::filesystem::path& dir, spdlog::level::level_enum file_level);
+    ~Logging();
+
+    Logging(const Logging&) = delete;
+    Logging& operator=(const Logging&) = delete;
+};
 
 #endif

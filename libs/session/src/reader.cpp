@@ -1,6 +1,7 @@
 #include <session/reader.hpp>
 
 #include "codec.hpp"
+#include "text.hpp"
 
 #include <exception>
 #include <fstream>
@@ -18,7 +19,7 @@ namespace {
 Session read_session(const std::filesystem::path& path) {
     std::ifstream file(path, std::ios::binary);
     if (!file) {
-        throw SessionError("can't open session file " + path.string());
+        throw SessionError("can't open session file " + utf8(path));
     }
 
     Session session;
@@ -57,7 +58,7 @@ Session read_session(const std::filesystem::path& path) {
         }
     }
     if (number == 0) {
-        throw SessionError("empty session file " + path.string());
+        throw SessionError("empty session file " + utf8(path));
     }
     return session;
 }

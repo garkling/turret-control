@@ -41,7 +41,7 @@ int main(int argc, char* argv[]) {
     }
 
     // the logs folder sits next to the exe, wherever it is started from
-    setup_logging(std::filesystem::path(QCoreApplication::applicationDirPath().toStdWString()), level);
+    const Logging logging(std::filesystem::path(QCoreApplication::applicationDirPath().toStdWString()), level);
     QQuickStyle::setStyle(QStringLiteral("Fusion"));
 
     std::unique_ptr<Pipeline> pipeline;

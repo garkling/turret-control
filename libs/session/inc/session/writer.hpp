@@ -6,6 +6,7 @@
 #include <chrono>
 #include <filesystem>
 #include <fstream>
+#include <vector>
 
 namespace session {
 
@@ -31,13 +32,18 @@ public:
     void write(turret::Clock::time_point at, ActiveRecord active);
     void write(turret::Clock::time_point at, const core::Settings& settings);
 
-    void flush();
-    [[nodiscard]] bool good() const noexcept { return file_.good(); }
+    void flush() noexcept;
+    [[nodiscard]] bool good() const noexcept {
+        return !failed_ && file_.good();
+    }
 
 private:
-    void append(turret::Clock::time_point at, const Record& record);
+    void append(turret::Clock::time_point at, const Record& record) noexcept;
 
+    // declared before file_, so the stream is gone before its buffer
+    std::vector<char> buffer_;
     std::ofstream file_;
+    bool failed_ = false;
     turret::Clock::time_point start_;
     std::chrono::microseconds last_flush_{};
 };

@@ -208,3 +208,18 @@ TEST_F(SessionFile, RecordingLink) {
     EXPECT_EQ(as<turret::Command>(read.entries[1]).seq, 1u);
     EXPECT_DOUBLE_EQ(as<turret::State>(read.entries[2]).yaw_deg, 5);
 }
+
+TEST_F(SessionFile, BadValueStops) {
+    turret::State state = test::ready_state();
+    state.stamp = t0 + 1ms;
+    {
+        session::SessionWriter writer(path, t0);
+        writer.write(t0, session::ActiveRecord{true});
+        state.status = static_cast<turret::LinkStatus>(42);
+        EXPECT_NO_THROW(writer.write(state));
+        EXPECT_FALSE(writer.good());
+        state.status = turret::LinkStatus::Ready;
+        writer.write(state);
+    }
+    EXPECT_EQ(session::read_session(path).entries.size(), 1u);
+}
