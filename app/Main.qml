@@ -122,6 +122,17 @@ ApplicationWindow {
                 }
             }
 
+            // Qt draws only on change, so a still scene reads 1-2 fps
+            Label {
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.margins: 12
+                text: Math.round(scene.renderStats.fps) + " fps"
+                font.family: "Consolas"
+                font.pixelSize: 14
+                color: "white"
+            }
+
             // first person: the scene itself is the barrel view, so the inset goes away
             Crosshair {
                 anchors.centerIn: parent
