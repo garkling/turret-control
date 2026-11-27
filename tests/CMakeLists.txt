@@ -10,11 +10,13 @@ add_executable(turret_tests
     control_loop_tests.cpp
     sim_model_tests.cpp
     world_tests.cpp
+    session_tests.cpp
     contract/link_contract.hpp
     contract/link_contract.cpp
     contract/sim_contract_tests.cpp
 )
-target_link_libraries(turret_tests PRIVATE turret::core turret::input turret::transport turret::world GTest::gtest_main)
+target_link_libraries(turret_tests PRIVATE turret::core turret::input turret::transport turret::world turret::session
+    GTest::gtest_main)
 
 if(WIN32)
     # raw_mouse.hpp is internal to turret::raw_input

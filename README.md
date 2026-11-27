@@ -108,12 +108,13 @@ input (Raw Input thread) --<events, SPSC queue>--> core (control loop, 100 Hz) -
 * **`libs/contract`:** the only interface shared with the hardware side: `ITurretLink`, `Command`, `State`, `Capabilities`.
 * **`libs/transport`:** the simulator + the CAN transport in progress for the real link (`CanTurretLink`).
 * **`libs/world`:** targets, shots with gravity, the aim solver and the reach limits.
+* **`libs/session`:** the session file (JSON Lines): writer, reader and `RecordingLink`, a decorator that records any transport.
 * **`libs/platform`:** the high-resolution timer.
 * **`app`:** wiring, view models and QML.
 
 ## Testing
 
-89 tests (GoogleTest):
+97 tests (GoogleTest):
 
 ```
 ctest --preset msvc-debug

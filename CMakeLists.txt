@@ -19,6 +19,7 @@ add_subdirectory(libs/input)
 add_subdirectory(libs/core)
 add_subdirectory(libs/transport)
 add_subdirectory(libs/world)
+add_subdirectory(libs/session)
 
 if(WIN32)
     add_subdirectory(libs/platform)
