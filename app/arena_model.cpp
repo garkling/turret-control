@@ -5,6 +5,8 @@
 
 #include <QVariantMap>
 
+#include <spdlog/spdlog.h>
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -127,9 +129,20 @@ void ArenaModel::trace(const double yaw_deg, const double pitch_deg) {
     }
     QString result;
     switch (impact.kind) {
-    case world::Impact::Kind::Target: result = QStringLiteral("hit"); break;
-    case world::Impact::Kind::Floor: result = QStringLiteral("miss"); break;
-    case world::Impact::Kind::None: result = QStringLiteral("none"); break;
+    case world::Impact::Kind::Target:
+        result = QStringLiteral("hit");
+        spdlog::info("shot {}: yaw {:.2f} deg, pitch {:.2f} deg, hit target {}", next_shot_ + 1, yaw_deg, pitch_deg,
+                     impact.target + 1);
+        break;
+    case world::Impact::Kind::Floor:
+        result = QStringLiteral("miss");
+        spdlog::info("shot {}: yaw {:.2f} deg, pitch {:.2f} deg, miss, floor at ({:.2f}, {:.2f}) m", next_shot_ + 1,
+                     yaw_deg, pitch_deg, impact.point.x, impact.point.z);
+        break;
+    case world::Impact::Kind::None:
+        result = QStringLiteral("none");
+        spdlog::info("shot {}: yaw {:.2f} deg, pitch {:.2f} deg, no impact", next_shot_ + 1, yaw_deg, pitch_deg);
+        break;
     }
 
     const QVariantMap entry{

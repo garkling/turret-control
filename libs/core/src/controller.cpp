@@ -1,6 +1,8 @@
 #include <core/controller.hpp>
 
 #include <algorithm>
+#include <cstdint>
+#include <cstdlib>
 #include <type_traits>
 #include <utility>
 #include <variant>
@@ -43,7 +45,13 @@ Snapshot Controller::snapshot() const {
     return snapshot_;
 }
 
+Stats Controller::take_stats() {
+    const std::scoped_lock lock(mutex_);
+    return std::exchange(stats_, Stats{});
+}
+
 void Controller::tick(turret::Clock::time_point now) {
+    ++tick_stats_.ticks;
     poll_link(now);
     apply_requests();
     input::drain(events_, [this](const input::Event& event) {
@@ -73,11 +81,13 @@ void Controller::poll_link(const turret::Clock::time_point now) {
     if (!polled) {
         return;
     }
+    ++tick_stats_.states;
     if (polled->last_ack_seq != last_ack_) {
         last_ack_ = polled->last_ack_seq;
         const Sent& sent = sent_[last_ack_ % sent_.size()];
         if (sent.seq == last_ack_) {
             link_latency_ = now - sent.stamp;
+            tick_stats_.link_latency.add(*link_latency_);
         }
     }
     state_ = std::move(*polled);
@@ -112,6 +122,15 @@ void Controller::handle(const input::Event& event) {
     std::visit(
         [&](const auto& data) {
             using T = std::decay_t<decltype(data)>;
+            if constexpr (std::is_same_v<T, input::Move>) {
+                ++tick_stats_.moves;
+                tick_stats_.counts_x += static_cast<std::uint64_t>(std::abs(static_cast<std::int64_t>(data.dx)));
+                tick_stats_.counts_y += static_cast<std::uint64_t>(std::abs(static_cast<std::int64_t>(data.dy)));
+            } else if constexpr (std::is_same_v<T, input::Button>) {
+                ++tick_stats_.buttons;
+            } else if constexpr (std::is_same_v<T, input::Wheel>) {
+                ++tick_stats_.wheels;
+            }
             if constexpr (std::is_same_v<T, input::Button>) {
                 // held buttons are tracked even while inactive, the fire controller keeps it Safe
                 fire_.button(data);
@@ -143,9 +162,11 @@ void Controller::send(const turret::Clock::time_point now, const Aim setpoint) {
         .enabled = active_,
     });
     sent_[seq_ % sent_.size()] = {seq_, now};
+    ++tick_stats_.commands;
     pending_fire_ = 0;
     if (oldest_input_) {
         input_latency_ = now - *oldest_input_;
+        tick_stats_.input_latency.add(*input_latency_);
         oldest_input_.reset();
     }
 }
@@ -161,6 +182,7 @@ void Controller::publish(const turret::Clock::time_point now, const Aim setpoint
     snapshot_.active = active_;
     snapshot_.input_latency = input_latency_;
     snapshot_.link_latency = link_latency_;
+    stats_.merge(std::exchange(tick_stats_, Stats{}));
 }
 
 }

@@ -9,7 +9,7 @@ Pipeline::Pipeline()
       controller_(queue_, link_, caps_),
       loop_(loop_timer_, [this](const turret::Clock::time_point now) { controller_.tick(now); }) {
     spdlog::info(
-        "link '{}' ({}): yaw {}..{}°, pitch {}..{}°, {} °/s, reports angle: {}",
+        "link '{}' ({}): yaw {}..{} deg, pitch {}..{} deg, {} deg/s, reports angle: {}",
         caps_.name, caps_.firmware,
         caps_.limits.yaw_min_deg, caps_.limits.yaw_max_deg,
         caps_.limits.pitch_min_deg, caps_.limits.pitch_max_deg,

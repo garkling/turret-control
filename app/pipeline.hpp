@@ -9,6 +9,8 @@
 #include <transport/sim_turret_link.hpp>
 #include <turret/contract.hpp>
 
+#include <cstdint>
+
 /**
  * The whole chain from the mouse to the turret: Raw Input thread -> event queue ->
  * control loop at 100 Hz -> link.
@@ -25,6 +27,8 @@ public:
 
     [[nodiscard]] core::Controller& controller() noexcept { return controller_; }
     [[nodiscard]] const turret::Capabilities& capabilities() const noexcept { return caps_; }
+    [[nodiscard]] std::uint64_t late_ticks() const noexcept { return loop_.late_ticks(); }
+    [[nodiscard]] std::uint64_t dropped() const noexcept { return input_.dropped(); }
 
 private:
     input::EventQueue queue_;

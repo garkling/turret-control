@@ -63,6 +63,7 @@ public:
 
     // the newest snapshot, for the rest of the app
     [[nodiscard]] const core::Snapshot& snapshot() const noexcept { return snapshot_; }
+    [[nodiscard]] const core::Settings& settings() const noexcept { return settings_; }
 
     [[nodiscard]] QString link_name() const { return link_name_; }
     [[nodiscard]] double yaw_min() const noexcept { return limits_.yaw_min_deg; }

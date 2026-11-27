@@ -6,6 +6,7 @@
 #include <core/positional_mapper.hpp>
 #include <core/settings.hpp>
 #include <core/snapshot.hpp>
+#include <core/stats.hpp>
 
 #include <input/event.hpp>
 #include <input/source.hpp>
@@ -22,7 +23,7 @@ namespace core {
  * One control tick: input events -> PositionalMapper -> MotionProfile ->
  * FireController -> Command, sent at the command rate; the newest State goes
  * into the Snapshot. tick() runs on the control thread only; set_active(),
- * set_settings() and snapshot() may be called from any thread.
+ * set_settings(), snapshot() and take_stats() may be called from any thread.
  * While inactive the mouse doesn't move the target, commands go out with
  * enabled = false and nothing fires. On activation the target starts from the
  * turret's reported angle, so the turret doesn't jump
@@ -41,6 +42,8 @@ public:
     void set_active(bool active);
     void set_settings(const Settings& settings);
     [[nodiscard]] Snapshot snapshot() const;
+    // counts since the previous call, then starts over
+    [[nodiscard]] Stats take_stats();
 
 private:
     struct Sent {
@@ -75,12 +78,14 @@ private:
     std::optional<turret::Clock::duration> link_latency_;
     std::uint32_t last_ack_ = 0;
     std::array<Sent, 64> sent_{};
+    Stats tick_stats_;
 
     // shared with other threads
     mutable std::mutex mutex_;
     std::optional<Settings> requested_settings_;
     bool requested_active_ = false;
     Snapshot snapshot_;
+    Stats stats_;
 };
 
 }

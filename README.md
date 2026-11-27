@@ -67,6 +67,10 @@ build\msvc-release\app\turret_app.exe
 
 The app starts connected to the simulator. The first start of a 3D build takes a few seconds while Qt compiles its shaders.
 
+The log goes to the console and to `logs/turret.log` next to the executable. 
+The console shows the main events, the file also gets a once-a-second summary of the control loop and the input.    
+`--log-level trace|debug|info|warn|error` sets the file level (default `debug`).
+
 ### Controls
 
 | Action                     | Control                                                                                      |
@@ -109,7 +113,7 @@ input (Raw Input thread) --<events, SPSC queue>--> core (control loop, 100 Hz) -
 
 ## Testing
 
-86 tests (GoogleTest):
+89 tests (GoogleTest):
 
 ```
 ctest --preset msvc-debug

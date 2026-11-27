@@ -7,6 +7,10 @@ qt_add_executable(turret_app
     pipeline.cpp
     cursor_capture.hpp
     cursor_capture.cpp
+    logging.hpp
+    logging.cpp
+    activity_log.hpp
+    activity_log.cpp
 )
 
 qt_add_qml_module(turret_app

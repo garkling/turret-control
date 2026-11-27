@@ -117,3 +117,44 @@ TEST_F(Control, AckLatency) {
     tick(30ms);
     EXPECT_EQ(controller.snapshot().link_latency, 30ms);
 }
+
+TEST_F(Control, StatsCounts) {
+    source.push(test::move(3, -4));
+    source.push(test::move(-2, 1));
+    source.push(test::press(MouseButton::Right));
+    source.push(test::wheel(120));
+    for (int i = 0; i < 4; ++i) {
+        tick(i * 10ms);
+    }
+    const core::Stats stats = controller.take_stats();
+    EXPECT_EQ(stats.ticks, 4u);
+    EXPECT_EQ(stats.commands, 2u);
+    EXPECT_EQ(stats.states, 1u);
+    EXPECT_EQ(stats.moves, 2u);
+    EXPECT_EQ(stats.buttons, 1u);
+    EXPECT_EQ(stats.wheels, 1u);
+    EXPECT_EQ(stats.counts_x, 5u);
+    EXPECT_EQ(stats.counts_y, 5u);
+}
+
+TEST_F(Control, StatsStartOver) {
+    tick(0ms);
+    EXPECT_EQ(controller.take_stats().ticks, 1u);
+    EXPECT_EQ(controller.take_stats().ticks, 0u);
+}
+
+TEST_F(Control, StatsLatency) {
+    controller.set_active(true);
+    tick(0ms);
+    source.push(test::move(10, 0, t0 + 5ms));
+    tick(10ms);
+    tick(20ms);
+    tick(30ms);
+    source.push(test::move(10, 0, t0 + 32ms));
+    tick(40ms);
+    const core::Stats stats = controller.take_stats();
+    ASSERT_EQ(stats.input_latency.count, 2u);
+    EXPECT_EQ(stats.input_latency.min, 8ms);
+    EXPECT_EQ(stats.input_latency.max, 15ms);
+    EXPECT_EQ(stats.input_latency.total, 23ms);
+}
