@@ -40,27 +40,49 @@ SessionWriter::~SessionWriter() {
     flush();
 }
 
-void SessionWriter::write(const input::Event& event) {
+template <typename T>
+void SessionWriter::append(const turret::Clock::time_point at, const T& record) noexcept {
+    if (failed_) {
+        return;
+    }
+    try {
+        const auto t = std::chrono::duration_cast<std::chrono::microseconds>(at - start_);
+        put_line(file_, encode(Entry{t, record}));
+        if (!file_) {
+            failed_ = true;
+            return;
+        }
+        if (t - last_flush_ >= flush_period) {
+            flush();
+            last_flush_ = t;
+        }
+    } catch (...) {
+        // out of memory or a value the codec can't name: the recording stops, the control tick goes on
+        failed_ = true;
+    }
+}
+
+void SessionWriter::write(const input::Event& event) noexcept {
     append(event.stamp, event);
 }
 
-void SessionWriter::write(const turret::Command& command) {
+void SessionWriter::write(const turret::Command& command) noexcept {
     append(command.stamp, command);
 }
 
-void SessionWriter::write(const turret::State& state) {
+void SessionWriter::write(const turret::State& state) noexcept {
     append(state.stamp, state);
 }
 
-void SessionWriter::write(const turret::Clock::time_point at, const turret::Capabilities& capabilities) {
+void SessionWriter::write(const turret::Clock::time_point at, const turret::Capabilities& capabilities) noexcept {
     append(at, capabilities);
 }
 
-void SessionWriter::write(const turret::Clock::time_point at, const ActiveRecord active) {
+void SessionWriter::write(const turret::Clock::time_point at, const ActiveRecord active) noexcept {
     append(at, active);
 }
 
-void SessionWriter::write(const turret::Clock::time_point at, const core::Settings& settings) {
+void SessionWriter::write(const turret::Clock::time_point at, const core::Settings& settings) noexcept {
     append(at, settings);
 }
 
@@ -70,21 +92,7 @@ void SessionWriter::flush() noexcept {
     } catch (...) {
         failed_ = true;
     }
-}
-
-void SessionWriter::append(const turret::Clock::time_point at, const Record& record) noexcept {
-    if (failed_) {
-        return;
-    }
-    try {
-        const auto t = std::chrono::duration_cast<std::chrono::microseconds>(at - start_);
-        put_line(file_, encode(Entry{t, record}));
-        if (t - last_flush_ >= flush_period) {
-            flush();
-            last_flush_ = t;
-        }
-    } catch (...) {
-        // out of memory or a value the codec can't name: the recording stops, the control tick goes on
+    if (!file_) {
         failed_ = true;
     }
 }

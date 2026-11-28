@@ -3,6 +3,8 @@
 
 #include <session/reader.hpp>
 #include <session/recording_link.hpp>
+#include <session/recording_tap.hpp>
+#include <session/session_files.hpp>
 #include <session/writer.hpp>
 
 #include <gtest/gtest.h>
@@ -222,4 +224,71 @@ TEST_F(SessionFile, BadValueStops) {
         writer.write(state);
     }
     EXPECT_EQ(session::read_session(path).entries.size(), 1u);
+}
+
+TEST_F(SessionFile, RecordingTap) {
+    {
+        session::SessionWriter writer(path, t0);
+        session::RecordingTap tap(writer);
+        tap.on_settings(t0, core::Settings{});
+        tap.on_event(test::move(1, 2, t0 + 1ms));
+        tap.on_active(t0 + 2ms, true);
+    }
+    const auto read = session::read_session(path);
+    ASSERT_EQ(read.entries.size(), 3u);
+    EXPECT_TRUE(std::holds_alternative<core::Settings>(read.entries[0].record));
+    EXPECT_TRUE(std::holds_alternative<input::Event>(read.entries[1].record));
+    EXPECT_TRUE(as<session::ActiveRecord>(read.entries[2]).on);
+    EXPECT_EQ(read.entries[2].t, 2ms);
+}
+
+namespace {
+
+class SessionDir : public ::testing::Test {
+protected:
+    ~SessionDir() override {
+        std::error_code ignored;
+        std::filesystem::remove_all(dir, ignored);
+    }
+
+    void touch(const std::string& name) const { std::ofstream(dir / name) << "x"; }
+
+    [[nodiscard]] std::size_t count(const std::string& extension) const {
+        std::size_t n = 0;
+        for (const auto& entry : std::filesystem::directory_iterator(dir)) {
+            n += entry.path().extension() == extension ? 1 : 0;
+        }
+        return n;
+    }
+
+    std::filesystem::path dir = std::filesystem::temp_directory_path() /
+        ("turret_sessions_" + std::string(::testing::UnitTest::GetInstance()->current_test_info()->name()));
+};
+
+}
+
+TEST_F(SessionDir, CreatesDir) {
+    const auto path = session::new_session_file(dir / "nested", "2026-01-01_10-00-00", 20);
+    EXPECT_TRUE(std::filesystem::is_directory(dir / "nested"));
+    EXPECT_EQ(path, dir / "nested" / "2026-01-01_10-00-00.jsonl");
+}
+
+TEST_F(SessionDir, KeepsNewest) {
+    std::filesystem::create_directories(dir);
+    for (int day = 1; day <= 5; ++day) {
+        touch("2026-01-0" + std::to_string(day) + "_10-00-00.jsonl");
+    }
+    touch("notes.txt");
+    (void)session::new_session_file(dir, "2026-01-06_10-00-00", 3);
+    EXPECT_EQ(count(".jsonl"), 2u);
+    EXPECT_TRUE(std::filesystem::exists(dir / "2026-01-04_10-00-00.jsonl"));
+    EXPECT_TRUE(std::filesystem::exists(dir / "2026-01-05_10-00-00.jsonl"));
+    EXPECT_TRUE(std::filesystem::exists(dir / "notes.txt"));
+}
+
+TEST_F(SessionDir, NameTaken) {
+    std::filesystem::create_directories(dir);
+    touch("2026-01-01_10-00-00.jsonl");
+    touch("2026-01-01_10-00-00_2.jsonl");
+    EXPECT_EQ(session::new_session_file(dir, "2026-01-01_10-00-00", 20), dir / "2026-01-01_10-00-00_3.jsonl");
 }

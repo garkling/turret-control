@@ -52,6 +52,7 @@ target_link_libraries(turret_app PRIVATE
     turret::core
     turret::transport
     turret::world
+    turret::session
     turret::raw_input
     turret::platform
     spdlog::spdlog

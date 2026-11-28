@@ -6,6 +6,9 @@ add_library(turret_session STATIC
     src/reader.cpp
     inc/session/recording_link.hpp
     src/recording_link.cpp
+    inc/session/recording_tap.hpp
+    inc/session/session_files.hpp
+    src/session_files.cpp
     src/codec.hpp
     src/codec.cpp
     src/text.hpp

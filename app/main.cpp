@@ -6,11 +6,14 @@
 
 #include <QCommandLineOption>
 #include <QCommandLineParser>
+#include <QDateTime>
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QQuickStyle>
 #include <QQuickWindow>
 #include <QVariant>
+
+#include <session/session_files.hpp>
 
 #include <spdlog/spdlog.h>
 
@@ -18,7 +21,15 @@
 #include <exception>
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <string>
+
+namespace {
+
+// the newest session files kept in sessions/, the one being written included
+constexpr std::size_t kept_sessions = 20;
+
+}
 
 int main(int argc, char* argv[]) {
     QGuiApplication app(argc, argv);
@@ -31,6 +42,12 @@ int main(int argc, char* argv[]) {
                        "and above, or this level if it is higher."),
         QStringLiteral("level"), QStringLiteral("debug"));
     parser.addOption(log_level);
+
+    const QCommandLineOption record(
+        QStringLiteral("record"),
+        QStringLiteral("Record this session to sessions/ next to the executable (the 20 newest are kept)."));
+    parser.addOption(record);
+
     parser.process(app);
 
     const std::string level_name = parser.value(log_level).toStdString();
@@ -40,13 +57,26 @@ int main(int argc, char* argv[]) {
         return EXIT_FAILURE;
     }
 
-    // the logs folder sits next to the exe, wherever it is started from
-    const Logging logging(std::filesystem::path(QCoreApplication::applicationDirPath().toStdWString()), level);
+    // logs/ and sessions/ sit next to the exe, wherever it is started from
+    const auto dir = std::filesystem::path(QCoreApplication::applicationDirPath().toStdWString()).make_preferred();
+    const Logging logging(dir, level);
     QQuickStyle::setStyle(QStringLiteral("Fusion"));
+
+    std::optional<std::filesystem::path> session;
+    if (parser.isSet(record)) {
+        try {
+            const auto stem = QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-dd_HH-mm-ss")).toStdString();
+            session = session::new_session_file(dir / "sessions", stem, kept_sessions);
+        } catch (const std::exception& error) {
+            spdlog::error("session not recorded: {}", error.what());
+        }
+    } else {
+        spdlog::info("session not recorded, start with --record to record it");
+    }
 
     std::unique_ptr<Pipeline> pipeline;
     try {
-        pipeline = std::make_unique<Pipeline>();
+        pipeline = std::make_unique<Pipeline>(session);
     } catch (const std::exception& error) {
         spdlog::critical("startup failed: {}", error.what());
         return EXIT_FAILURE;

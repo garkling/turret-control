@@ -4,6 +4,10 @@
 #include <spdlog/common.h>
 
 #include <filesystem>
+#include <string>
+
+// path.string() throws on characters outside the ANSI code page, the UTF-8 form never does
+[[nodiscard]] std::string to_utf8(const std::filesystem::path& path);
 
 /**
  * While it lives, the default spdlog logger writes to the console and to

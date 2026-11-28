@@ -101,6 +101,11 @@ void ActivityLog::summarize() {
     const double seconds = std::chrono::duration<double>(now - last_summary_).count();
     last_summary_ = now;
 
+    if (!recording_warned_ && !pipeline_.recording_ok()) {
+        spdlog::warn("session recording stopped on a write error, the app goes on without it");
+        recording_warned_ = true;
+    }
+
     const core::Stats stats = pipeline_.controller().take_stats();
     const std::uint64_t late = pipeline_.late_ticks();
     const std::uint64_t dropped = pipeline_.dropped();

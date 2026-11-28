@@ -18,10 +18,15 @@ turret::Clock::duration send_period(const Settings& settings) {
 
 }
 
-Controller::Controller(input::EventQueue& events, turret::ITurretLink& link, const turret::Capabilities& capabilities,
-                       const Settings& settings)
-    : events_(events),
+Controller::Controller(
+    input::EventQueue& events,
+    turret::ITurretLink& link,
+    const turret::Capabilities& capabilities,
+    const Settings& settings,
+    ITap* tap
+) :   events_(events),
       link_(link),
+      tap_(tap),
       limits_(capabilities.limits),
       reports_angle_(capabilities.reports_angle),
       settings_(settings),
@@ -52,9 +57,13 @@ Stats Controller::take_stats() {
 
 void Controller::tick(turret::Clock::time_point now) {
     ++tick_stats_.ticks;
+    const bool first = !last_tick_;
     poll_link(now);
-    apply_requests();
+    apply_requests(now, first);
     input::drain(events_, [this](const input::Event& event) {
+        if (tap_) {
+            tap_->on_event(event);
+        }
         handle(event);
     });
 
@@ -93,7 +102,7 @@ void Controller::poll_link(const turret::Clock::time_point now) {
     state_ = std::move(*polled);
 }
 
-void Controller::apply_requests() {
+void Controller::apply_requests(const turret::Clock::time_point now, const bool first) {
     std::optional<Settings> settings;
     bool active = false;
     {
@@ -109,11 +118,17 @@ void Controller::apply_requests() {
         fire_.configure(settings_.min_shot_interval, limits_.max_burst);
         send_period_ = send_period(settings_);
     }
+    if (tap_ && (settings || first)) {
+        tap_->on_settings(now, settings_);
+    }
 
     if (active && !active_) {
         const Aim start = reports_angle_ && state_ ? Aim{state_->yaw_deg, state_->pitch_deg} : profile_.setpoint();
         mapper_.reset(start);
         profile_.reset(mapper_.target());
+    }
+    if (tap_ && active != active_) {
+        tap_->on_active(now, active);
     }
     active_ = active;
 }

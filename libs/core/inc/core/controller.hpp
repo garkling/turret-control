@@ -7,6 +7,7 @@
 #include <core/settings.hpp>
 #include <core/snapshot.hpp>
 #include <core/stats.hpp>
+#include <core/tap.hpp>
 
 #include <input/event.hpp>
 #include <input/source.hpp>
@@ -26,7 +27,8 @@ namespace core {
  * set_settings(), snapshot() and take_stats() may be called from any thread.
  * While inactive the mouse doesn't move the target, commands go out with
  * enabled = false and nothing fires. On activation the target starts from the
- * turret's reported angle, so the turret doesn't jump
+ * turret's reported angle, so the turret doesn't jump.
+ * An optional tap sees the input, activation and settings, for recording
  */
 class Controller {
 public:
@@ -34,7 +36,8 @@ public:
         input::EventQueue& events,
         turret::ITurretLink& link,
         const turret::Capabilities& capabilities,
-        const Settings& settings = {}
+        const Settings& settings = {},
+        ITap* tap = nullptr
     );
 
     void tick(turret::Clock::time_point now);
@@ -51,7 +54,7 @@ private:
         turret::Clock::time_point stamp{};
     };
 
-    void apply_requests();
+    void apply_requests(turret::Clock::time_point now, bool first);
     void poll_link(turret::Clock::time_point now);
     void handle(const input::Event& event);
     void send(turret::Clock::time_point now, Aim setpoint);
@@ -59,6 +62,7 @@ private:
 
     input::EventQueue& events_;
     turret::ITurretLink& link_;
+    ITap* tap_;
     turret::Limits limits_;
     bool reports_angle_;
     Settings settings_;

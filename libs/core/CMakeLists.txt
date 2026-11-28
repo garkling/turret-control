@@ -10,6 +10,7 @@ add_library(turret_core STATIC
     src/fire_controller.cpp
     inc/core/snapshot.hpp
     inc/core/stats.hpp
+    inc/core/tap.hpp
     inc/core/controller.hpp
     src/controller.cpp
     inc/core/control_loop.hpp

@@ -18,7 +18,8 @@
 
 /**
  * Writes what happens to the log: control on/off, fire state and link status as they change
- * Once a second write the settings if they changed and a debug summary of the control loop and the input
+ * Once a second writes the settings if they changed, a warning if session recording broke and a debug summary
+ * of the control loop and the input
  */
 class ActivityLog : public QObject {
     Q_OBJECT
@@ -37,6 +38,7 @@ private:
     std::chrono::steady_clock::time_point last_summary_;
     std::uint64_t late_ticks_ = 0;
     std::uint64_t dropped_ = 0;
+    bool recording_warned_ = false;
 
     bool active_ = false;
     core::FireState fire_ = core::FireState::Safe;

@@ -71,6 +71,8 @@ The log goes to the console and to `logs/turret.log` next to the executable.
 The console shows the main events, the file also gets a once-a-second summary of the control loop and the input.    
 `--log-level trace|debug|info|warn|error` sets the file level (default `debug`).
 
+Started with `--record`, the app records the session to `sessions\<date>_<time>.jsonl` next to the executable: the mouse input, control on/off, settings, and every command and state on the link, one JSON object per line. The 20 newest sessions are kept. Without the flag nothing is recorded.
+
 ### Controls
 
 | Action                     | Control                                                                                      |
@@ -114,7 +116,7 @@ input (Raw Input thread) --<events, SPSC queue>--> core (control loop, 100 Hz) -
 
 ## Testing
 
-97 tests (GoogleTest):
+105 tests (GoogleTest):
 
 ```
 ctest --preset msvc-debug

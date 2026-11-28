@@ -7,6 +7,8 @@
 #include <gtest/gtest.h>
 
 #include <chrono>
+#include <utility>
+#include <vector>
 
 namespace {
 
@@ -28,6 +30,27 @@ protected:
     input::ScriptedSource source;
     test::FakeLink link;
     core::Controller controller{queue, link, turret::Capabilities{}};
+};
+
+class FakeTap final : public core::ITap {
+public:
+    void on_event(const input::Event& event) noexcept override { events.push_back(event); }
+    void on_active(turret::Clock::time_point now, bool active) noexcept override { actives.emplace_back(now, active); }
+    void on_settings(turret::Clock::time_point now, const core::Settings& settings) noexcept override {
+        settings_seen.emplace_back(now, settings);
+    }
+
+    std::vector<input::Event> events;
+    std::vector<std::pair<turret::Clock::time_point, bool>> actives;
+    std::vector<std::pair<turret::Clock::time_point, core::Settings>> settings_seen;
+};
+
+class Tapped : public Control {
+protected:
+    FakeTap tap;
+    core::Controller tapped{queue, link, turret::Capabilities{}, core::Settings{}, &tap};
+
+    void tick_tapped(std::chrono::milliseconds at) { tapped.tick(t0 + at); }
 };
 
 }
@@ -157,4 +180,38 @@ TEST_F(Control, StatsLatency) {
     EXPECT_EQ(stats.input_latency.min, 8ms);
     EXPECT_EQ(stats.input_latency.max, 15ms);
     EXPECT_EQ(stats.input_latency.total, 23ms);
+}
+
+TEST_F(Tapped, EventsWhileInactive) {
+    source.push(test::move(5, 0));
+    source.push(test::press(MouseButton::Left));
+    tick_tapped(0ms);
+    ASSERT_EQ(tap.events.size(), 2u);
+    EXPECT_EQ(std::get<input::Move>(tap.events[0].data), (input::Move{5, 0}));
+}
+
+TEST_F(Tapped, ActiveChanges) {
+    tick_tapped(0ms);
+    tapped.set_active(true);
+    tick_tapped(10ms);
+    tick_tapped(20ms);
+    tapped.set_active(false);
+    tick_tapped(30ms);
+    ASSERT_EQ(tap.actives.size(), 2u);
+    EXPECT_EQ(tap.actives[0], std::make_pair(t0 + 10ms, true));
+    EXPECT_EQ(tap.actives[1], std::make_pair(t0 + 30ms, false));
+}
+
+TEST_F(Tapped, SettingsFirstAndChange) {
+    tick_tapped(0ms);
+    tick_tapped(10ms);
+    core::Settings settings;
+    settings.dpi = 1600;
+    tapped.set_settings(settings);
+    tick_tapped(20ms);
+    ASSERT_EQ(tap.settings_seen.size(), 2u);
+    EXPECT_EQ(tap.settings_seen[0].first, t0);
+    EXPECT_DOUBLE_EQ(tap.settings_seen[0].second.dpi, 800);
+    EXPECT_EQ(tap.settings_seen[1].first, t0 + 20ms);
+    EXPECT_DOUBLE_EQ(tap.settings_seen[1].second.dpi, 1600);
 }

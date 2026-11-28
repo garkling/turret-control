@@ -77,6 +77,11 @@ void forward_qt(const QtMsgType type, const QMessageLogContext& context, const Q
 
 }
 
+std::string to_utf8(const std::filesystem::path& path) {
+    const std::u8string text = path.u8string();
+    return {text.begin(), text.end()};
+}
+
 Logging::Logging(const std::filesystem::path& dir, const spdlog::level::level_enum file_level) {
     const auto console = std::make_shared<spdlog::sinks::stdout_color_sink_mt>();
     console->set_level(std::max(file_level, spdlog::level::info));
@@ -84,9 +89,7 @@ Logging::Logging(const std::filesystem::path& dir, const spdlog::level::level_en
     std::vector<spdlog::sink_ptr> sinks{console};
 
     const std::filesystem::path path = (dir / "logs" / "turret.log").make_preferred();
-    // path.string() throws on characters outside the ANSI code page, the UTF-8 form never does
-    const std::u8string utf8 = path.u8string();
-    const std::string shown(utf8.begin(), utf8.end());
+    const std::string shown = to_utf8(path);
     std::string error;
     try {
         std::filesystem::create_directories(path.parent_path());
