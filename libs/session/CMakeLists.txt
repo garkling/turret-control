@@ -8,6 +8,8 @@ add_library(turret_session STATIC
     src/recording_link.cpp
     inc/session/recording_tap.hpp
     inc/session/session_files.hpp
+    inc/session/replay_source.hpp
+    src/replay_source.cpp
     src/session_files.cpp
     src/codec.hpp
     src/codec.cpp

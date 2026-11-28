@@ -39,6 +39,7 @@ private:
     std::uint64_t late_ticks_ = 0;
     std::uint64_t dropped_ = 0;
     bool recording_warned_ = false;
+    bool replay_logged_ = false;
 
     bool active_ = false;
     core::FireState fire_ = core::FireState::Safe;

@@ -6,6 +6,8 @@
 #include <core/controller.hpp>
 #include <core/settings.hpp>
 #include <core/snapshot.hpp>
+#include <session/replay_source.hpp>
+#include <session/writer.hpp>
 #include <turret/contract.hpp>
 
 #include <QObject>
@@ -20,7 +22,8 @@
  * Bridge from the controller to QML. Polls the Snapshot about once per frame and
  * exposes it as properties, angles are drawn from the turret's State. Settings
  * written from QML go to the controller. Activation pins the cursor, Esc or losing
- * the window focus releases it
+ * the window focus releases it. While replaying the recording drives activation
+ * and settings, so both are left alone and the cursor is never captured
  */
 class TurretViewModel : public QObject {
     Q_OBJECT
@@ -51,8 +54,26 @@ class TurretViewModel : public QObject {
     Q_PROPERTY(double dpi READ dpi WRITE set_dpi NOTIFY settingsChanged)
     Q_PROPERTY(bool invertPitch READ invert_pitch WRITE set_invert_pitch NOTIFY settingsChanged)
 
+    Q_PROPERTY(bool replay READ replay CONSTANT)
+    // seconds
+    Q_PROPERTY(double replayPosition READ replay_position NOTIFY updated)
+    Q_PROPERTY(double replayDuration READ replay_duration CONSTANT)
+    Q_PROPERTY(bool replayFinished READ replay_finished NOTIFY updated)
+
+    Q_PROPERTY(bool recording READ recording CONSTANT)
+    // false once the recording has stopped on a write error
+    Q_PROPERTY(bool recordingOk READ recording_ok NOTIFY updated)
+    Q_PROPERTY(double recordingSeconds READ recording_seconds NOTIFY updated)
+
 public:
-    TurretViewModel(core::Controller& controller, const turret::Capabilities& capabilities, QObject* parent = nullptr);
+    // replay is null unless replaying, recording null unless recording
+    TurretViewModel(
+        core::Controller& controller,
+        const turret::Capabilities& capabilities,
+        const session::ReplaySource* replay = nullptr,
+        const session::SessionWriter* recording = nullptr,
+        QObject* parent = nullptr
+    );
 
     // starts polling and releases control when the window loses focus
     void attach(QQuickWindow* window);
@@ -91,6 +112,15 @@ public:
     void set_dpi(double value);
     void set_invert_pitch(bool value);
 
+    [[nodiscard]] bool replay() const noexcept { return replay_ != nullptr; }
+    [[nodiscard]] double replay_position() const noexcept;
+    [[nodiscard]] double replay_duration() const noexcept;
+    [[nodiscard]] bool replay_finished() const noexcept { return replay_ && replay_->finished(); }
+
+    [[nodiscard]] bool recording() const noexcept { return recording_ != nullptr; }
+    [[nodiscard]] bool recording_ok() const noexcept { return recording_ && recording_->good(); }
+    [[nodiscard]] double recording_seconds() const noexcept;
+
 signals:
     void updated();
     void settingsChanged();
@@ -100,6 +130,8 @@ private:
     void apply_settings();
 
     core::Controller& controller_;
+    const session::ReplaySource* replay_;
+    const session::SessionWriter* recording_;
     turret::Limits limits_;
     QString link_name_;
     core::Settings settings_;

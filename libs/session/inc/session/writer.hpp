@@ -35,6 +35,8 @@ public:
     void write(turret::Clock::time_point at, const core::Settings& settings) noexcept;
 
     void flush() noexcept;
+    // the time the session counts from
+    [[nodiscard]] turret::Clock::time_point start() const noexcept { return start_; }
     [[nodiscard]] bool good() const noexcept {
         return !failed_.load(std::memory_order_relaxed);
     }

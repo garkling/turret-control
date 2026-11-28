@@ -16,10 +16,14 @@ double to_ms(const std::optional<turret::Clock::duration>& duration) {
 TurretViewModel::TurretViewModel(
     core::Controller& controller,
     const turret::Capabilities& capabilities,
+    const session::ReplaySource* replay,
+    const session::SessionWriter* recording,
     QObject* parent
 )
     : QObject(parent),
       controller_(controller),
+      replay_(replay),
+      recording_(recording),
       limits_(capabilities.limits),
       link_name_(QString::fromStdString(capabilities.name)) {
     timer_.setTimerType(Qt::PreciseTimer);
@@ -38,7 +42,7 @@ void TurretViewModel::attach(QQuickWindow* window) {
 }
 
 void TurretViewModel::activate(const QPointF point) {
-    if (!window_ || !window_->isActive()) {
+    if (replay_ || !window_ || !window_->isActive()) {
         return;
     }
     capture_.lock(*window_, point);
@@ -46,6 +50,9 @@ void TurretViewModel::activate(const QPointF point) {
 }
 
 void TurretViewModel::deactivate() {
+    if (replay_) {
+        return;
+    }
     capture_.release();
     controller_.set_active(false);
 }
@@ -98,6 +105,10 @@ double TurretViewModel::link_latency_ms() const noexcept {
 }
 
 void TurretViewModel::set_cm_per_360(const double value) {
+    // the recording sets them while replaying
+    if (replay_) {
+        return;
+    }
     if (value > 0 && value != settings_.cm_per_360) {
         settings_.cm_per_360 = value;
         apply_settings();
@@ -105,6 +116,10 @@ void TurretViewModel::set_cm_per_360(const double value) {
 }
 
 void TurretViewModel::set_dpi(const double value) {
+    // the recording sets them while replaying
+    if (replay_) {
+        return;
+    }
     if (value > 0 && value != settings_.dpi) {
         settings_.dpi = value;
         apply_settings();
@@ -112,6 +127,10 @@ void TurretViewModel::set_dpi(const double value) {
 }
 
 void TurretViewModel::set_invert_pitch(const bool value) {
+    // the recording sets them while replaying
+    if (replay_) {
+        return;
+    }
     if (value != settings_.invert_pitch) {
         settings_.invert_pitch = value;
         apply_settings();
@@ -121,6 +140,18 @@ void TurretViewModel::set_invert_pitch(const bool value) {
 void TurretViewModel::refresh() {
     snapshot_ = controller_.snapshot();
     emit updated();
+}
+
+double TurretViewModel::replay_position() const noexcept {
+    return replay_ ? std::chrono::duration<double>(replay_->position()).count() : 0.0;
+}
+
+double TurretViewModel::replay_duration() const noexcept {
+    return replay_ ? std::chrono::duration<double>(replay_->duration()).count() : 0.0;
+}
+
+double TurretViewModel::recording_seconds() const noexcept {
+    return recording_ ? std::chrono::duration<double>(turret::Clock::now() - recording_->start()).count() : 0.0;
 }
 
 void TurretViewModel::apply_settings() {

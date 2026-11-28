@@ -101,6 +101,10 @@ void ActivityLog::summarize() {
     const double seconds = std::chrono::duration<double>(now - last_summary_).count();
     last_summary_ = now;
 
+    if (!replay_logged_ && pipeline_.replay() && pipeline_.replay()->finished()) {
+        spdlog::info("replay finished");
+        replay_logged_ = true;
+    }
     if (!recording_warned_ && !pipeline_.recording_ok()) {
         spdlog::warn("session recording stopped on a write error, the app goes on without it");
         recording_warned_ = true;

@@ -114,6 +114,8 @@ Pane {
         GroupBox {
             title: qsTr("Mouse")
             Layout.fillWidth: true
+            // the recording sets them while replaying
+            enabled: !panel.vm.replay
 
             GridLayout {
                 anchors.fill: parent

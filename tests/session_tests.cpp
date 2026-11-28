@@ -4,12 +4,14 @@
 #include <session/reader.hpp>
 #include <session/recording_link.hpp>
 #include <session/recording_tap.hpp>
+#include <session/replay_source.hpp>
 #include <session/session_files.hpp>
 #include <session/writer.hpp>
 
 #include <gtest/gtest.h>
 
 #include <chrono>
+#include <thread>
 #include <filesystem>
 #include <fstream>
 #include <string>
@@ -291,4 +293,91 @@ TEST_F(SessionDir, NameTaken) {
     touch("2026-01-01_10-00-00.jsonl");
     touch("2026-01-01_10-00-00_2.jsonl");
     EXPECT_EQ(session::new_session_file(dir, "2026-01-01_10-00-00", 20), dir / "2026-01-01_10-00-00_3.jsonl");
+}
+
+namespace {
+
+class Replay : public ::testing::Test {
+protected:
+    Replay() { link.next_state = test::ready_state(); }
+
+    static session::Entry at(std::chrono::milliseconds t, session::Record record) {
+        return {std::chrono::duration_cast<std::chrono::microseconds>(t), std::move(record)};
+    }
+
+    // true once the source has played everything, false after the timeout
+    static bool wait_finished(const session::ReplaySource& source, std::chrono::milliseconds timeout = 2000ms) {
+        const auto until = std::chrono::steady_clock::now() + timeout;
+        while (!source.finished() && std::chrono::steady_clock::now() < until) {
+            std::this_thread::sleep_for(1ms);
+        }
+        return source.finished();
+    }
+
+    input::EventQueue queue{input::default_queue_capacity};
+    test::FakeLink link;
+    core::Controller controller{queue, link, turret::Capabilities{}};
+    session::Session recorded;
+    session::ReplaySource::Waiter sleep = [](turret::Clock::time_point deadline) {
+        std::this_thread::sleep_until(deadline);
+    };
+};
+
+}
+
+TEST_F(Replay, EventsInOrder) {
+    recorded.entries = {
+        at(100ms, test::move(1, 0)),
+        at(120ms, turret::Command{}),
+        at(140ms, test::move(2, 0)),
+        at(130ms, test::move(3, 0)),
+    };
+    session::ReplaySource source(recorded, controller, sleep);
+    EXPECT_EQ(source.duration(), 40ms);
+    const auto start = turret::Clock::now();
+    source.start(queue);
+    ASSERT_TRUE(wait_finished(source));
+    EXPECT_GE(turret::Clock::now() - start, 40ms);
+
+    std::vector<std::int32_t> dx;
+    input::drain(queue, [&](const input::Event& event) { dx.push_back(std::get<input::Move>(event.data).dx); });
+    EXPECT_EQ(dx, (std::vector<std::int32_t>{1, 3, 2}));
+    EXPECT_EQ(source.position(), 40ms);
+}
+
+TEST_F(Replay, ActiveThenOff) {
+    recorded.entries = {
+        at(0ms, session::ActiveRecord{true}),
+        at(300ms, test::move(1, 0)),
+    };
+    session::ReplaySource source(recorded, controller, sleep);
+    source.start(queue);
+    std::this_thread::sleep_for(100ms);
+    controller.tick(turret::Clock::now());
+    EXPECT_TRUE(controller.snapshot().active);
+
+    ASSERT_TRUE(wait_finished(source));
+    controller.tick(turret::Clock::now());
+    EXPECT_FALSE(controller.snapshot().active);
+}
+
+TEST_F(Replay, StopInPause) {
+    recorded.entries = {
+        at(0ms, test::move(1, 0)),
+        at(60000ms, test::move(2, 0)),
+    };
+    session::ReplaySource source(recorded, controller, sleep);
+    source.start(queue);
+    std::this_thread::sleep_for(50ms);
+    const auto start = std::chrono::steady_clock::now();
+    source.stop();
+    EXPECT_LT(std::chrono::steady_clock::now() - start, 500ms);
+    EXPECT_FALSE(source.finished());
+}
+
+TEST_F(Replay, Empty) {
+    session::ReplaySource source(recorded, controller, sleep);
+    EXPECT_EQ(source.duration(), 0ms);
+    source.start(queue);
+    EXPECT_TRUE(wait_finished(source));
 }

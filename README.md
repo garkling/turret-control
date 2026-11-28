@@ -71,7 +71,19 @@ The log goes to the console and to `logs/turret.log` next to the executable.
 The console shows the main events, the file also gets a once-a-second summary of the control loop and the input.    
 `--log-level trace|debug|info|warn|error` sets the file level (default `debug`).
 
-Started with `--record`, the app records the session to `sessions\<date>_<time>.jsonl` next to the executable: the mouse input, control on/off, settings, and every command and state on the link, one JSON object per line. The 20 newest sessions are kept. Without the flag nothing is recorded.
+### Recording
+Started with `--record`, the app records the session to `sessions\<date>_<time>.jsonl` next to the executable: the mouse input, control on/off, settings, and every command and state on the link, one JSON object per line.   
+- The 20 newest sessions are kept.    
+- Without the flag nothing is recorded.   
+- While recording, a red `REC` badge with the elapsed time sits at the top of the scene.
+
+### Replaying
+
+`--replay <file>` plays a recorded session back instead of reading the mice: the same moves, clicks, control on/off and settings at the same times, into a fresh simulator, so the scene shows the session again with its shots. 
+- An orange `REPLAY` badge shows the position and length. 
+- The camera can still be orbited and targets moved
+- The cursor is not captured and nothing is recorded. 
+- The target layout and the turret height aren't part of the recording.
 
 ### Controls
 
@@ -116,7 +128,7 @@ input (Raw Input thread) --<events, SPSC queue>--> core (control loop, 100 Hz) -
 
 ## Testing
 
-105 tests (GoogleTest):
+109 tests (GoogleTest):
 
 ```
 ctest --preset msvc-debug

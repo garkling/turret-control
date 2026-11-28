@@ -8,6 +8,12 @@ ApplicationWindow {
 
     required property TurretViewModel vm
     required property ArenaModel arena
+    readonly property bool controlling: vm.active && !vm.replay
+
+    function clock(seconds) {
+        const s = Math.floor(seconds)
+        return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0")
+    }
 
     width: 1100
     height: 700
@@ -64,7 +70,7 @@ ApplicationWindow {
                 property int dragTarget: -1
 
                 anchors.fill: parent
-                enabled: !root.vm.active
+                enabled: !root.controlling
 
                 onPressed: mouse => {
                     last = Qt.point(mouse.x, mouse.y)
@@ -88,7 +94,7 @@ ApplicationWindow {
                 }
                 // on release, so the press that activates never fires
                 onReleased: {
-                    if (!dragged && dragTarget < 0)
+                    if (!dragged && dragTarget < 0 && !root.vm.replay)
                         root.vm.activate(viewport.mapToItem(null, viewport.width / 2, viewport.height / 2))
                     dragTarget = -1
                 }
@@ -96,6 +102,8 @@ ApplicationWindow {
             }
 
             Row {
+                id: cameras
+
                 anchors.left: parent.left
                 anchors.top: parent.top
                 anchors.margins: 12
@@ -124,6 +132,8 @@ ApplicationWindow {
 
             // Qt draws only on change, so a still scene reads 1-2 fps
             Label {
+                id: fps
+
                 anchors.right: parent.right
                 anchors.top: parent.top
                 anchors.margins: 12
@@ -149,20 +159,56 @@ ApplicationWindow {
                 height: width * 0.6
                 source: scene
                 onClicked: {
-                    if (!root.vm.active)
+                    if (!root.controlling)
                         scene.preset("barrel")
                 }
             }
 
+            // recording or replay, one place and one look; the dot blinks in steps, so a still
+            // scene is redrawn twice a second rather than on every frame
+            Badge {
+                id: badge
+
+                property bool blink: true
+                readonly property real gapLeft: cameras.x + cameras.width + 12
+                readonly property real gapRight: fps.x - 12
+                readonly property bool fits: gapRight - gapLeft >= width
+
+                x: fits ? gapLeft + (gapRight - gapLeft - width) / 2 : cameras.x
+                y: fits ? cameras.y + (cameras.height - height) / 2 : cameras.y + cameras.height + 8
+                visible: root.vm.replay || root.vm.recording
+                icon: root.vm.replay ? (root.vm.replayFinished ? "stop" : "play")
+                                     : (root.vm.recordingOk ? "dot" : "stop")
+
+                tint: root.vm.replay ? "#e8743b" : (root.vm.recordingOk ? "#e5484d" : "#8a9097")
+                iconShown: !root.vm.recording || !root.vm.recordingOk || blink
+                text: root.vm.replay
+                      ? (root.vm.replayFinished
+                         ? qsTr("REPLAY finished")
+                         : qsTr("REPLAY %1 / %2").arg(root.clock(root.vm.replayPosition)).arg(root.clock(root.vm.replayDuration)))
+                      : (root.vm.recordingOk ? qsTr("REC %1").arg(root.clock(root.vm.recordingSeconds)) : qsTr("REC stopped"))
+
+                Timer {
+                    interval: 500
+                    repeat: true
+                    running: root.vm.recording && root.vm.recordingOk
+                    onTriggered: badge.blink = !badge.blink
+                }
+            }
+
             Label {
+                readonly property bool orbit: scene.cameraMode === "overview" || scene.cameraMode === "top"
+
                 anchors.left: parent.left
                 anchors.bottom: parent.bottom
                 anchors.margins: 16
-                text: root.vm.active ? qsTr("Control active, Esc to leave") : (scene.cameraMode === "overview" || scene.cameraMode === "top"
-                          ? qsTr("Click to take control, drag to orbit or move a target, wheel to zoom")
-                          : qsTr("Click to take control, drag to move a target"))
+                text: root.vm.replay
+                      ? (orbit ? qsTr("Replay: drag to orbit or move a target, wheel to zoom") : qsTr("Replay: drag to move a target"))
+                      : root.controlling ? qsTr("Control active, Esc to leave")
+                      : (orbit ? qsTr("Click to take control, drag to orbit or move a target, wheel to zoom")
+                               : qsTr("Click to take control, drag to move a target"))
                 font.pixelSize: 18
-                color: root.vm.active ? "#e8743b" : "#c8ccd0"
+                color: root.controlling ? "#e8743b" : "#c8ccd0"
             }
         }
 
